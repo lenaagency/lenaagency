@@ -4,7 +4,6 @@ import {
   EXPORT_CATEGORIES,
   withNormalizedCategories,
 } from "@/lib/export-categories";
-import { withPendingExportTitles } from "@/lib/export-pending";
 import { withNormalizedSeries } from "@/lib/export-series";
 import { visibleExportTitles } from "@/lib/export-visibility";
 import { withLocalPreviews } from "@/lib/local-previews";
@@ -24,15 +23,16 @@ const NO_STORE = {
 };
 
 function assembleTitles(raw: ExportTitle[]) {
-  return withLocalPreviews(withPendingExportTitles(raw))
+  return withLocalPreviews(raw)
     .map(withNormalizedCategories)
     .map(withNormalizedSeries);
 }
 
 /**
  * GET /api/export-titles
- * Returns For-sales books + category pills from Google Sheet when configured,
- * otherwise falls back to static data in src/lib/data.ts
+ * The Titles sheet is the only catalog when it is configured.
+ * A deleted row is absent on the next fetch. Static data is used only
+ * when no sheet is configured.
  *
  * Every published title is included (`listed: true`).
  * Unpublished drafts are omitted. Rights-sold status is not a filter.
@@ -40,32 +40,7 @@ function assembleTitles(raw: ExportTitle[]) {
 export async function GET() {
   const sheetConfigured = Boolean(getSheetsCsvUrl());
 
-  try {
-    if (sheetConfigured) {
-      const catalog = await fetchExportCatalogFromSheet();
-      if (catalog && catalog.titles.length > 0) {
-        const titles = visibleExportTitles(assembleTitles(catalog.titles));
-        const withPreview = titles.filter(
-          (t) => t.previewImages && t.previewImages.length > 0
-        ).length;
-        return NextResponse.json(
-          {
-            source: "google_sheets",
-            count: titles.length,
-            titles,
-            categories: catalog.categories,
-            categoriesSource: catalog.categoriesSource,
-            updatedAt: new Date().toISOString(),
-            previewHint:
-              withPreview === 0
-                ? "No preview images yet. Add Titles columns preview1–preview4 (Drive share links), or put files in public/previews/{id}/1.png"
-                : undefined,
-          },
-          NO_STORE
-        );
-      }
-    }
-
+  if (!sheetConfigured) {
     const staticTitles = visibleExportTitles(assembleTitles(LENA.exportTitles));
     return NextResponse.json(
       {
@@ -75,23 +50,41 @@ export async function GET() {
         categories: EXPORT_CATEGORIES,
         categoriesSource: "static",
         updatedAt: new Date().toISOString(),
-        note: sheetConfigured
-          ? "Sheet empty or unreadable — using static fallback"
-          : "Set GOOGLE_SHEETS_ID or GOOGLE_SHEETS_EXPORT_CSV_URL to use Google Sheets",
+        note: "Set GOOGLE_SHEETS_ID or GOOGLE_SHEETS_EXPORT_CSV_URL to use Google Sheets",
+      },
+      NO_STORE
+    );
+  }
+
+  try {
+    const catalog = await fetchExportCatalogFromSheet();
+    const titles = visibleExportTitles(assembleTitles(catalog?.titles ?? []));
+    const withPreview = titles.filter(
+      (t) => t.previewImages && t.previewImages.length > 0
+    ).length;
+    return NextResponse.json(
+      {
+        source: "google_sheets",
+        count: titles.length,
+        titles,
+        categories: catalog?.categories ?? EXPORT_CATEGORIES,
+        categoriesSource: catalog?.categoriesSource ?? "static",
+        updatedAt: new Date().toISOString(),
+        previewHint:
+          withPreview === 0
+            ? "No preview images yet. Add Titles columns preview1–preview4 (Drive share links), or put files in public/previews/{id}/1.png"
+            : undefined,
       },
       NO_STORE
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("[export-titles]", message);
-    const fallbackTitles = visibleExportTitles(
-      assembleTitles(LENA.exportTitles)
-    );
     return NextResponse.json(
       {
-        source: "static",
-        count: fallbackTitles.length,
-        titles: fallbackTitles,
+        source: "google_sheets",
+        count: 0,
+        titles: [],
         categories: EXPORT_CATEGORIES,
         categoriesSource: "static",
         updatedAt: new Date().toISOString(),

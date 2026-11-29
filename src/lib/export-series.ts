@@ -25,11 +25,7 @@ export function withNormalizedSeries<
   const series = stripSeriesLabelPrefix(book.series) || undefined;
   const seriesKo = stripSeriesLabelPrefix(book.seriesKo) || undefined;
   if (series === book.series && seriesKo === book.seriesKo) return book;
-  return {
-    ...book,
-    series: series || seriesKo,
-    seriesKo: seriesKo || series,
-  };
+  return { ...book, series, seriesKo };
 }
 
 export function bookMatchesSeriesFilter(

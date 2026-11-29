@@ -415,11 +415,12 @@ export function rowsToExportTitles(
     const publishedRaw = get("published");
     const published = !publishedRaw || truthy(publishedRaw);
 
-    const titleKo = get("titleKo") || get("title");
-    const titleEn = get("title") || titleKo;
-    if (!titleKo.trim() && !titleEn.trim()) continue;
+    const titleKo = get("titleKo");
+    const titleEn = get("title");
+    const idRaw = get("id").trim();
+    if (!idRaw && !titleKo.trim() && !titleEn.trim()) continue;
 
-    const id = get("id") || slugify(titleEn || titleKo);
+    const id = idRaw || slugify(titleEn || titleKo);
     const {
       category,
       categoryLabel,
@@ -480,7 +481,7 @@ export function rowsToExportTitles(
     const book: ExportTitle = {
       id,
       title: titleEn,
-      titleKo: titleKo || titleEn,
+      titleKo,
       author: author || "",
       authorEn: get("authorEn") || undefined,
       author2: get("author2") || undefined,
@@ -495,7 +496,7 @@ export function rowsToExportTitles(
       publisherEn: get("publisherEn") || undefined,
       country: country || "",
       format,
-      // Empty sheet cells stay empty — UI hides blank fields
+      // Empty sheet cells stay empty. Do not copy another column into them.
       rightsNote: rightsNote || "",
       rightsNoteKo: rightsNoteKo || "",
       territories: territories || "",
@@ -507,16 +508,9 @@ export function rowsToExportTitles(
       pubYear,
       pubMonth,
       age: get("age") || "",
-      // series = English, seriesKo/시리즈명 = Korean (fallback to the other if one empty).
-      // Strip "Series:" / "시리즈:" so sibling volumes match on /export?series=
-      series:
-        stripSeriesLabelPrefix(get("series")) ||
-        stripSeriesLabelPrefix(get("seriesKo")) ||
-        undefined,
-      seriesKo:
-        stripSeriesLabelPrefix(get("seriesKo")) ||
-        stripSeriesLabelPrefix(get("series")) ||
-        undefined,
+      // Keep each series cell as entered. Do not copy the other language into a blank cell.
+      series: stripSeriesLabelPrefix(get("series")) || undefined,
+      seriesKo: stripSeriesLabelPrefix(get("seriesKo")) || undefined,
       coverCopy: get("coverCopy") || undefined,
       coverCopyKo: get("coverCopyKo") || undefined,
       synopsis: get("synopsis") || get("synopsisKo") || "",

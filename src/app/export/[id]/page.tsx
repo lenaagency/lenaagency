@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "@/components/LocaleLink";
-import { useParams } from "next/navigation";
+import { useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { useLang } from "@/context/LangContext";
+import { localizeHref } from "@/lib/locale-path";
 import { ExportCard, HeroCover } from "@/components/CoverCard";
 import { InteriorPreview } from "@/components/InteriorPreview";
 import { useExportTitles } from "@/hooks/useExportTitles";
@@ -20,11 +22,17 @@ import { youtubeEmbedSrc } from "@/lib/youtube-embed";
 export default function ExportDetailPage() {
   const params = useParams();
   const id = String(params.id || "");
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const router = useRouter();
   const { titles: exportTitles, loading } = useExportTitles();
   const book = exportTitles.find((b) => b.id === id);
 
-  if (loading && !book) {
+  useEffect(() => {
+    if (loading || book) return;
+    router.replace(localizeHref("/export", lang));
+  }, [loading, book, router, lang]);
+
+  if (!book) {
     return (
       <div className="container">
         <div className="empty-state" style={{ margin: "48px 0" }}>
@@ -34,27 +42,11 @@ export default function ExportDetailPage() {
     );
   }
 
-  if (!book) {
-    return (
-      <div className="container">
-        <div className="empty-state" style={{ margin: "48px 0" }}>
-          {t("Title not found.", "타이틀을 찾을 수 없습니다.")}
-        </div>
-      </div>
-    );
-  }
-
   const title = t(book.title, book.titleKo);
   const titlePlain = plainText(title);
   /** Up to 2 co-authors from sheet author / author2 columns */
   const authors = bookAuthors(book);
-  const hasAuthor = authors.length > 0;
-  const hasPublisher = Boolean(
-    (book.publisher && book.publisher !== "—") || book.publisherEn?.trim()
-  );
-  const publisherLabel = hasPublisher
-    ? t(book.publisherEn || book.publisher, book.publisher)
-    : "";
+  const publisherCell = (book.publisher || "").trim();
   const primaryCat = book.category;
   const sameSeries = exportTitles.filter(
     (b) => b.id !== book.id && booksShareSeries(book, b)
@@ -87,16 +79,25 @@ export default function ExportDetailPage() {
   const publisherHref = `/export?publisher=${encodeURIComponent(book.publisher || "")}`;
   const formatText =
     book.format && book.format.length > 0 ? book.format.join(" · ") : "";
-  const hasTitleEn = Boolean(book.title?.trim());
-  const hasTitleKo = Boolean(book.titleKo?.trim());
+  const titleEnCell = (book.title || "").trim();
+  const titleKoCell = (book.titleKo || "").trim();
+  const seriesCell = (
+    (lang === "ko" ? book.seriesKo : book.series) || ""
+  ).trim();
+  const specAuthors = ([1, 2] as const).flatMap((slot) => {
+    const ko = slot === 1 ? book.author : book.author2;
+    const en = slot === 1 ? book.authorEn : book.author2En;
+    const label = ((lang === "ko" ? ko : en) || "").trim();
+    if (!label) return [];
+    const credited = authors.find((a) => a.slot === slot);
+    return [{ slot, label, href: credited ? authorHref(credited) : "" }];
+  });
   const hasSeries = Boolean(book.series?.trim() || book.seriesKo?.trim());
   const hasAge = Boolean(book.age?.trim());
   const hasPages = Boolean(book.pages && book.pages > 0);
   const hasBookSize = Boolean(
     book.bookSize?.trim() && catIds.includes("picturebook")
   );
-  const hasYear = Boolean(book.pubYear && book.pubYear > 0);
-  const hasFormat = Boolean(formatText);
   const hasSynopsis = Boolean(
     plainText(t(book.synopsis || "", book.synopsisKo || "")).trim()
   );
@@ -110,19 +111,6 @@ export default function ExportDetailPage() {
   const hasTerritories = Boolean(
     plainText(book.territories).trim() || plainText(book.territoriesKo).trim()
   );
-  const hasSpecs =
-    hasTitleEn ||
-    hasTitleKo ||
-    hasAuthor ||
-    hasSeries ||
-    hasAge ||
-    hasPublisher ||
-    hasPages ||
-    hasBookSize ||
-    hasFormat ||
-    hasYear ||
-    hasTerritories;
-
   return (
     <div className="container">
       <div className="breadcrumb" style={{ paddingTop: 28 }}>
@@ -235,116 +223,96 @@ export default function ExportDetailPage() {
             </div>
           )}
 
-          {hasSpecs && (
-            <div className="detail-section">
-              <h2>{t("Specifications", "스펙")}</h2>
-              <table className="spec-table">
-                <tbody>
-                  {hasTitleEn && (
-                    <tr>
-                      <th>{t("English title", "영문 제목")}</th>
-                      <td>
-                        <RichText text={book.title} />
-                      </td>
-                    </tr>
-                  )}
-                  {hasTitleKo && (
-                    <tr>
-                      <th>{t("Korean / original title", "한국어·원제")}</th>
-                      <td>
-                        <RichText text={book.titleKo} />
-                      </td>
-                    </tr>
-                  )}
-                  {authors.length > 0 && (
-                    <tr>
-                      <th>{t("Author", "저자")}</th>
-                      <td>
-                        {authors.map((a, i) => (
-                          <span key={`spec-author-${a.slot}`}>
-                            {i > 0 ? (
-                              <span className="byline-author-sep">{" · "}</span>
-                            ) : null}
-                            <Link
-                              className="inline-link"
-                              href={authorHref(a)}
-                              title={t(
-                                "View author biography",
-                                "저자소개 보기"
-                              )}
-                            >
-                              {t(a.nameEn || a.name, a.name)}
-                            </Link>
-                          </span>
-                        ))}
-                      </td>
-                    </tr>
-                  )}
-                  {hasSeries && (
-                    <tr>
-                      <th>{t("Series", "시리즈")}</th>
-                      <td>
-                        <Link className="inline-link" href={seriesHref}>
-                          {t(
-                            book.series || book.seriesKo || "",
-                            book.seriesKo || book.series || ""
-                          )}
-                        </Link>
-                      </td>
-                    </tr>
-                  )}
-                  {hasAge && (
-                    <tr>
-                      <th>{t("Age group", "연령대")}</th>
-                      <td>{book.age}</td>
-                    </tr>
-                  )}
-                  {hasPublisher && (
-                    <tr>
-                      <th>{t("Korean publisher", "한국 출판사")}</th>
-                      <td>
-                        <Link className="inline-link" href={publisherHref}>
-                          {publisherLabel}
-                        </Link>
-                      </td>
-                    </tr>
-                  )}
-                  {hasPages && (
-                    <tr>
-                      <th>{t("Pages", "페이지")}</th>
-                      <td>{book.pages}</td>
-                    </tr>
-                  )}
-                  {hasBookSize && (
-                    <tr>
-                      <th>{t("Book size", "도서사이즈")}</th>
-                      <td>{book.bookSize}</td>
-                    </tr>
-                  )}
-                  {hasFormat && (
-                    <tr>
-                      <th>{t("Formats", "포맷")}</th>
-                      <td>{formatText}</td>
-                    </tr>
-                  )}
-                  {hasYear && (
-                    <tr>
-                      <th>{t("Year / Month", "출간년/월")}</th>
-                      <td>{formatPubDate(book.pubYear, book.pubMonth)}</td>
-                    </tr>
-                  )}
-                  {hasTerritories && (
-                    <tr>
-                      <th>{t("Territories", "판매 지역")}</th>
-                      <td>
-                        {t(book.territories || "", book.territoriesKo || "")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div className="detail-section">
+            <h2>{t("Specifications", "스펙")}</h2>
+            <table className="spec-table">
+              <tbody>
+                <tr>
+                  <th>{t("English title", "영문 제목")}</th>
+                  <td>{titleEnCell ? <RichText text={titleEnCell} /> : null}</td>
+                </tr>
+                <tr>
+                  <th>{t("Korean / original title", "한국어·원제")}</th>
+                  <td>{titleKoCell ? <RichText text={titleKoCell} /> : null}</td>
+                </tr>
+                <tr>
+                  <th>{t("Author", "저자")}</th>
+                  <td>
+                    {specAuthors.map((a, i) => (
+                      <span key={`spec-author-${a.slot}`}>
+                        {i > 0 ? (
+                          <span className="byline-author-sep">{" · "}</span>
+                        ) : null}
+                        {a.href ? (
+                          <Link
+                            className="inline-link"
+                            href={a.href}
+                            title={t("View author biography", "저자소개 보기")}
+                          >
+                            {a.label}
+                          </Link>
+                        ) : (
+                          a.label
+                        )}
+                      </span>
+                    ))}
+                  </td>
+                </tr>
+                <tr>
+                  <th>{t("Series", "시리즈")}</th>
+                  <td>
+                    {seriesCell ? (
+                      <Link className="inline-link" href={seriesHref}>
+                        {seriesCell}
+                      </Link>
+                    ) : null}
+                  </td>
+                </tr>
+                <tr>
+                  <th>{t("Korean publisher", "한국 출판사")}</th>
+                  <td>
+                    {publisherCell ? (
+                      <Link className="inline-link" href={publisherHref}>
+                        {publisherCell}
+                      </Link>
+                    ) : null}
+                  </td>
+                </tr>
+                <tr>
+                  <th>{t("Pages", "페이지")}</th>
+                  <td>{hasPages ? book.pages : null}</td>
+                </tr>
+                <tr>
+                  <th>{t("Formats", "포맷")}</th>
+                  <td>{formatText || null}</td>
+                </tr>
+                <tr>
+                  <th>{t("Year / Month", "출간년/월")}</th>
+                  <td>{formatPubDate(book.pubYear, book.pubMonth) || null}</td>
+                </tr>
+                {hasAge && (
+                  <tr>
+                    <th>{t("Age group", "연령대")}</th>
+                    <td>{book.age}</td>
+                  </tr>
+                )}
+                {hasBookSize && (
+                  <tr>
+                    <th>{t("Book size", "도서사이즈")}</th>
+                    <td>{book.bookSize}</td>
+                  </tr>
+                )}
+                {hasTerritories && (
+                  <tr>
+                    <th>{t("Territories", "판매 지역")}</th>
+                    <td>
+                      {t(book.territories || "", book.territoriesKo || "")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
 
           <div className="detail-section">
             <h2>{t("Rights Sold", "계약 언어")}</h2>
