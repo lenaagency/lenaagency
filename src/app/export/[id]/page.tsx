@@ -111,6 +111,19 @@ export default function ExportDetailPage() {
   const hasTerritories = Boolean(
     plainText(book.territories).trim() || plainText(book.territoriesKo).trim()
   );
+  const pubDateCell = formatPubDate(book.pubYear, book.pubMonth);
+  const hasSpecs =
+    Boolean(titleEnCell) ||
+    Boolean(titleKoCell) ||
+    specAuthors.length > 0 ||
+    Boolean(seriesCell) ||
+    Boolean(publisherCell) ||
+    hasPages ||
+    Boolean(formatText) ||
+    Boolean(pubDateCell) ||
+    hasAge ||
+    hasBookSize ||
+    hasTerritories;
   return (
     <div className="container">
       <div className="breadcrumb" style={{ paddingTop: 28 }}>
@@ -223,96 +236,117 @@ export default function ExportDetailPage() {
             </div>
           )}
 
-          <div className="detail-section">
-            <h2>{t("Specifications", "스펙")}</h2>
-            <table className="spec-table">
-              <tbody>
-                <tr>
-                  <th>{t("English title", "영문 제목")}</th>
-                  <td>{titleEnCell ? <RichText text={titleEnCell} /> : null}</td>
-                </tr>
-                <tr>
-                  <th>{t("Korean / original title", "한국어·원제")}</th>
-                  <td>{titleKoCell ? <RichText text={titleKoCell} /> : null}</td>
-                </tr>
-                <tr>
-                  <th>{t("Author", "저자")}</th>
-                  <td>
-                    {specAuthors.map((a, i) => (
-                      <span key={`spec-author-${a.slot}`}>
-                        {i > 0 ? (
-                          <span className="byline-author-sep">{" · "}</span>
-                        ) : null}
-                        {a.href ? (
-                          <Link
-                            className="inline-link"
-                            href={a.href}
-                            title={t("View author biography", "저자소개 보기")}
-                          >
-                            {a.label}
-                          </Link>
-                        ) : (
-                          a.label
-                        )}
-                      </span>
-                    ))}
-                  </td>
-                </tr>
-                <tr>
-                  <th>{t("Series", "시리즈")}</th>
-                  <td>
-                    {seriesCell ? (
-                      <Link className="inline-link" href={seriesHref}>
-                        {seriesCell}
-                      </Link>
-                    ) : null}
-                  </td>
-                </tr>
-                <tr>
-                  <th>{t("Korean publisher", "한국 출판사")}</th>
-                  <td>
-                    {publisherCell ? (
-                      <Link className="inline-link" href={publisherHref}>
-                        {publisherCell}
-                      </Link>
-                    ) : null}
-                  </td>
-                </tr>
-                <tr>
-                  <th>{t("Pages", "페이지")}</th>
-                  <td>{hasPages ? book.pages : null}</td>
-                </tr>
-                <tr>
-                  <th>{t("Formats", "포맷")}</th>
-                  <td>{formatText || null}</td>
-                </tr>
-                <tr>
-                  <th>{t("Year / Month", "출간년/월")}</th>
-                  <td>{formatPubDate(book.pubYear, book.pubMonth) || null}</td>
-                </tr>
-                {hasAge && (
-                  <tr>
-                    <th>{t("Age group", "연령대")}</th>
-                    <td>{book.age}</td>
-                  </tr>
-                )}
-                {hasBookSize && (
-                  <tr>
-                    <th>{t("Book size", "도서사이즈")}</th>
-                    <td>{book.bookSize}</td>
-                  </tr>
-                )}
-                {hasTerritories && (
-                  <tr>
-                    <th>{t("Territories", "판매 지역")}</th>
-                    <td>
-                      {t(book.territories || "", book.territoriesKo || "")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          {hasSpecs && (
+            <div className="detail-section">
+              <h2>{t("Specifications", "스펙")}</h2>
+              <table className="spec-table">
+                <tbody>
+                  {titleEnCell ? (
+                    <tr>
+                      <th>{t("English title", "영문 제목")}</th>
+                      <td>
+                        <RichText text={titleEnCell} />
+                      </td>
+                    </tr>
+                  ) : null}
+                  {titleKoCell ? (
+                    <tr>
+                      <th>{t("Korean / original title", "한국어·원제")}</th>
+                      <td>
+                        <RichText text={titleKoCell} />
+                      </td>
+                    </tr>
+                  ) : null}
+                  {specAuthors.length > 0 ? (
+                    <tr>
+                      <th>{t("Author", "저자")}</th>
+                      <td>
+                        {specAuthors.map((a, i) => (
+                          <span key={`spec-author-${a.slot}`}>
+                            {i > 0 ? (
+                              <span className="byline-author-sep">{" · "}</span>
+                            ) : null}
+                            {a.href ? (
+                              <Link
+                                className="inline-link"
+                                href={a.href}
+                                title={t(
+                                  "View author biography",
+                                  "저자소개 보기"
+                                )}
+                              >
+                                {a.label}
+                              </Link>
+                            ) : (
+                              a.label
+                            )}
+                          </span>
+                        ))}
+                      </td>
+                    </tr>
+                  ) : null}
+                  {seriesCell ? (
+                    <tr>
+                      <th>{t("Series", "시리즈")}</th>
+                      <td>
+                        <Link className="inline-link" href={seriesHref}>
+                          {seriesCell}
+                        </Link>
+                      </td>
+                    </tr>
+                  ) : null}
+                  {publisherCell ? (
+                    <tr>
+                      <th>{t("Korean publisher", "한국 출판사")}</th>
+                      <td>
+                        <Link className="inline-link" href={publisherHref}>
+                          {publisherCell}
+                        </Link>
+                      </td>
+                    </tr>
+                  ) : null}
+                  {hasPages ? (
+                    <tr>
+                      <th>{t("Pages", "페이지")}</th>
+                      <td>{book.pages}</td>
+                    </tr>
+                  ) : null}
+                  {formatText ? (
+                    <tr>
+                      <th>{t("Formats", "포맷")}</th>
+                      <td>{formatText}</td>
+                    </tr>
+                  ) : null}
+                  {pubDateCell ? (
+                    <tr>
+                      <th>{t("Year / Month", "출간년/월")}</th>
+                      <td>{pubDateCell}</td>
+                    </tr>
+                  ) : null}
+                  {hasAge && (
+                    <tr>
+                      <th>{t("Age group", "연령대")}</th>
+                      <td>{book.age}</td>
+                    </tr>
+                  )}
+                  {hasBookSize && (
+                    <tr>
+                      <th>{t("Book size", "도서사이즈")}</th>
+                      <td>{book.bookSize}</td>
+                    </tr>
+                  )}
+                  {hasTerritories && (
+                    <tr>
+                      <th>{t("Territories", "판매 지역")}</th>
+                      <td>
+                        {t(book.territories || "", book.territoriesKo || "")}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           <div className="detail-section">
             <h2>{t("Rights Sold", "계약 언어")}</h2>
