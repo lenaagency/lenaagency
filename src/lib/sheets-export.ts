@@ -2,6 +2,7 @@ import type { ExportTitle } from "@/lib/types";
 import { normalizeCoverUrl, parseImageUrlList } from "@/lib/cover-url";
 import { stripSeriesLabelPrefix } from "@/lib/export-series";
 import { parsePubDate } from "@/lib/pub-date";
+import { overlayCoverSynopsisRichText } from "@/lib/sheet-rich-runs";
 import {
   EXPORT_CATEGORIES,
   EXPORT_CATEGORY_META,
@@ -647,7 +648,7 @@ export async function fetchExportTitlesFromSheet(
       const text = await fetchCsvText(url);
       const rows = parseCsv(text);
       const titles = rowsToExportTitles(rows, categories);
-      if (titles.length > 0) return titles;
+      if (titles.length > 0) return overlayCoverSynopsisRichText(titles);
       // Empty/wrong tab — try next URL
       lastError = new Error("Sheet returned no published titles");
     } catch (e) {

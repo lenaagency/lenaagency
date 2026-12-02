@@ -18,10 +18,14 @@ const ALLOWED_TAGS = new Set([
   "span",
 ]);
 
+/** Prefix on cover copy / synopsis HTML built from Sheets textFormatRuns. */
+export const SHEET_RUNS_MARK = "<!--lena-runs-->";
+
 /** Strip tags for search / plain fallbacks */
 export function stripRichText(input: string | undefined | null): string {
   if (!input) return "";
   return String(input)
+    .replaceAll(SHEET_RUNS_MARK, "")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/?[^>]+>/g, "")
     .replace(/&nbsp;/gi, " ")

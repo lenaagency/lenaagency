@@ -2,9 +2,15 @@ import NextAuth from "next-auth";
 import { authConfig } from "@/auth.config";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { EXPORT_ACCESS_COOKIE } from "@/lib/export-access";
-import { isEnglishPath, localizeHref, stripLocale } from "@/lib/locale-path";
+import { isKoreanPath, localizeHref, stripLocale } from "@/lib/locale-path";
 
 const { auth } = NextAuth(authConfig);
+
+function withPath(req: NextRequest) {
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-lena-path", req.nextUrl.pathname);
+  return NextResponse.next({ request: { headers: requestHeaders } });
+}
 
 const authMiddleware = auth((req) => {
   const isLoggedIn = !!req.auth;
@@ -12,7 +18,7 @@ const authMiddleware = auth((req) => {
     (req.auth?.user as { role?: string } | undefined)?.role === "admin";
   const path = req.nextUrl.pathname;
   const bare = stripLocale(path);
-  const lang = isEnglishPath(path) ? "en" : "ko";
+  const lang = isKoreanPath(path) ? "ko" : "en";
 
   if (
     !isAdmin &&
@@ -32,26 +38,45 @@ const authMiddleware = auth((req) => {
     return NextResponse.redirect(login);
   }
 
-  return NextResponse.next();
+  return withPath(req);
 });
 
-function redirectEnglishQuery(req: NextRequest): NextResponse | null {
-  const url = req.nextUrl;
-  if (url.searchParams.get("lang") !== "en") return null;
-  if (isEnglishPath(url.pathname)) return null;
-  const dest = url.clone();
-  dest.pathname = localizeHref(url.pathname, "en");
-  dest.searchParams.delete("lang");
-  const next = dest.searchParams.get("next");
-  if (next && next.startsWith("/export")) {
-    dest.searchParams.set("next", localizeHref(next, "en"));
+/**
+ * /en and /en/* were the old English paths; they now live at the root.
+ * ?lang=en / ?lang=ko still select a language.
+ * Unprefixed paths are the English site, so they are not sent to /kr.
+ */
+function redirectLegacyLocale(req: NextRequest): NextResponse | null {
+  const url = req.nextUrl.clone();
+  const originalPath = url.pathname;
+  let path = originalPath;
+  let changed = false;
+
+  if (path === "/en" || path.startsWith("/en/")) {
+    path = stripLocale(path);
+    changed = true;
   }
-  return NextResponse.redirect(dest);
+
+  const q = url.searchParams.get("lang");
+  if (q === "en" || q === "ko") {
+    path = localizeHref(stripLocale(path), q === "ko" ? "ko" : "en");
+    url.searchParams.delete("lang");
+    const next = url.searchParams.get("next");
+    if (next && next.startsWith("/")) {
+      url.searchParams.set("next", localizeHref(next, q === "ko" ? "ko" : "en"));
+    }
+    changed = true;
+  }
+
+  if (!changed) return null;
+  url.pathname = path;
+  if (url.pathname === originalPath && url.search === req.nextUrl.search) return null;
+  return NextResponse.redirect(url, 308);
 }
 
 export default function middleware(req: NextRequest, event: NextFetchEvent) {
-  const englishQuery = redirectEnglishQuery(req);
-  if (englishQuery) return englishQuery;
+  const legacy = redirectLegacyLocale(req);
+  if (legacy) return legacy;
 
   const bare = stripLocale(req.nextUrl.pathname);
   const gated =
@@ -65,7 +90,7 @@ export default function middleware(req: NextRequest, event: NextFetchEvent) {
     ) => ReturnType<typeof NextResponse.next>;
     return handle(req, event);
   }
-  return NextResponse.next();
+  return withPath(req);
 }
 
 export const config = {

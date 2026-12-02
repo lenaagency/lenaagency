@@ -10,7 +10,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Lang } from "@/lib/types";
-import { isEnglishPath, localizeHref, stripLocale } from "@/lib/locale-path";
+import { isKoreanPath, localizeHref, stripLocale } from "@/lib/locale-path";
 
 type LangContextValue = {
   lang: Lang;
@@ -23,7 +23,7 @@ const LangContext = createContext<LangContextValue | null>(null);
 export function LangProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
-  const lang: Lang = isEnglishPath(pathname) ? "en" : "ko";
+  const lang: Lang = isKoreanPath(pathname) ? "ko" : "en";
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -33,8 +33,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback(
     (next: Lang) => {
       const search = window.location.search
-        .replace(/([?&])lang=en(?=&|$)/, "$1")
+        .replace(/([?&])lang=(?:en|ko)(?=&|$)/g, "$1")
         .replace(/^\?&/, "?")
+        .replace(/&&/g, "&")
         .replace(/\?$/, "");
       const hash = window.location.hash;
       const target = localizeHref(stripLocale(pathname) + search + hash, next);

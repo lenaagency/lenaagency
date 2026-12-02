@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { localeAlternates, SITE_ORIGIN } from "@/lib/locale-path";
 import { DM_Sans, Fraunces } from "next/font/google";
 import { LangProvider } from "@/context/LangContext";
 import AuthSessionProvider from "@/components/AuthSessionProvider";
@@ -19,24 +21,29 @@ const fraunces = Fraunces({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "LENA Agency · 레나에이전시",
-    template: "%s · LENA Agency",
-  },
-  description:
-    "레나에이전시 / LENA Agency — 국경을 넘는 파트너십. 탁월한 아이디어를 세계에 전합니다.",
-  openGraph: {
-    title: "LENA Agency · 레나에이전시",
-    description: "Partnerships beyond borders. Outstanding ideas to the world.",
-    type: "website",
-  },
-  appleWebApp: {
-    capable: true,
-    title: "LENA Agency",
-    statusBarStyle: "default",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const pathname = (await headers()).get("x-lena-path") || "/";
+  return {
+    metadataBase: new URL(SITE_ORIGIN),
+    title: {
+      default: "LENA Agency · 레나에이전시",
+      template: "%s · LENA Agency",
+    },
+    description:
+      "레나에이전시 / LENA Agency — 국경을 넘는 파트너십. 탁월한 아이디어를 세계에 전합니다.",
+    alternates: localeAlternates(pathname),
+    openGraph: {
+      title: "LENA Agency · 레나에이전시",
+      description: "Partnerships beyond borders. Outstanding ideas to the world.",
+      type: "website",
+    },
+    appleWebApp: {
+      capable: true,
+      title: "LENA Agency",
+      statusBarStyle: "default",
+    },
+  };
+}
 
 /** Explicit mobile viewport (safe-area friendly) */
 export const viewport: Viewport = {
@@ -53,7 +60,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="ko"
+      lang="en"
       className={`${dmSans.variable} ${fraunces.variable}`}
       data-scroll-behavior="smooth"
     >

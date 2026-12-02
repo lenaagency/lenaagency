@@ -7,7 +7,7 @@ import { localizeHref } from "@/lib/locale-path";
 
 type Props = ComponentProps<typeof NextLink>;
 
-/** Next link that keeps English visitors under /en. */
+/** Next link that keeps Korean visitors under /kr. English stays unprefixed. */
 export default function LocaleLink({ href, ...props }: Props) {
   const { lang } = useLang();
   const localized = typeof href === "string" ? localizeHref(href, lang) : href;

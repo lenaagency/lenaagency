@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Do NOT set `output: "export"` — Vercel needs the Next.js server build.
+  async redirects() {
+    return [
+      { source: "/en", destination: "/", permanent: true },
+      { source: "/en/:path*", destination: "/:path*", permanent: true },
+    ];
+  },
   images: {
     // Local /covers/* via next/image; external cover URLs use <img> in CoverCard
     remotePatterns: [

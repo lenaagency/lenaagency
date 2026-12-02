@@ -1,6 +1,7 @@
 import {
   hasRichMarkup,
   sanitizeSheetHtml,
+  SHEET_RUNS_MARK,
   stripRichText,
 } from "@/lib/sheet-rich-text";
 
@@ -23,6 +24,17 @@ export function RichText({ text, as = "span", className }: Props) {
   const Tag = as;
 
   if (!raw) return null;
+
+  if (raw.startsWith(SHEET_RUNS_MARK)) {
+    const html = raw.slice(SHEET_RUNS_MARK.length);
+    const classes = ["rich-text", className].filter(Boolean).join(" ");
+    return (
+      <Tag
+        className={classes}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
 
   const needsHtml =
     hasRichMarkup(raw) ||

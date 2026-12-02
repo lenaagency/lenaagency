@@ -1,3 +1,5 @@
+import { stripLocale } from "@/lib/locale-path";
+
 /** HttpOnly cookie set after a successful English newsletter subscription. */
 export const EXPORT_ACCESS_COOKIE = "lena_export_access";
 
@@ -25,7 +27,7 @@ export function safeExportNext(raw: string | null | undefined): string | null {
   try {
     const url = new URL(decoded, "https://www.lenaagency.com");
     if (url.username || url.password) return null;
-    const bare = url.pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+    const bare = stripLocale(url.pathname);
     if (!bare.startsWith("/export")) return null;
     return url.pathname + url.search;
   } catch {

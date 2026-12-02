@@ -1,13 +1,19 @@
 import type { Lang } from "@/lib/types";
 
-export function isEnglishPath(pathname: string): boolean {
-  return pathname === "/en" || pathname.startsWith("/en/");
+/** Korean lives under /kr. English is the unprefixed default. */
+export function isKoreanPath(pathname: string): boolean {
+  return pathname === "/kr" || pathname.startsWith("/kr/");
 }
 
-/** Path without an /en prefix. */
+/** English is every in-site path that is not under /kr. */
+export function isEnglishPath(pathname: string): boolean {
+  return !isKoreanPath(pathname);
+}
+
+/** Path without a /kr or legacy /en prefix. */
 export function stripLocale(pathname: string): string {
-  if (pathname === "/en") return "/";
-  if (pathname.startsWith("/en/")) {
+  if (pathname === "/kr" || pathname === "/en") return "/";
+  if (pathname.startsWith("/kr/") || pathname.startsWith("/en/")) {
     const rest = pathname.slice(3);
     return rest.startsWith("/") ? rest : `/${rest}`;
   }
@@ -16,9 +22,9 @@ export function stripLocale(pathname: string): string {
 
 function prefixPath(pathname: string, lang: Lang): string {
   const bare = stripLocale(pathname);
-  if (lang === "ko") return bare || "/";
-  if (bare === "/") return "/en";
-  return `/en${bare}`;
+  if (lang === "en") return bare || "/";
+  if (bare === "/") return "/kr";
+  return `/kr${bare}`;
 }
 
 function isUntouchedPath(pathname: string): boolean {
@@ -27,7 +33,7 @@ function isUntouchedPath(pathname: string): boolean {
   return last.includes(".");
 }
 
-/** Prefix in-site page links when the visitor is reading English. */
+/** Prefix in-site page links when the visitor is reading Korean. */
 export function localizeHref(href: string, lang: Lang): string {
   if (!href) return href;
   let hash = "";
@@ -62,4 +68,21 @@ export function localizeHref(href: string, lang: Lang): string {
   const search = queryAt >= 0 ? rest.slice(queryAt) : "";
   if (isUntouchedPath(path)) return href;
   return `${prefixPath(path, lang)}${search}${hash}`;
+}
+
+export const SITE_ORIGIN = "https://www.lenaagency.com";
+
+/** Canonical URL plus en/ko/x-default alternates for one request path. */
+export function localeAlternates(pathname: string): {
+  canonical: string;
+  languages: Record<string, string>;
+} {
+  const bare = stripLocale(pathname || "/");
+  const en = bare === "/" ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${bare}`;
+  const ko = bare === "/" ? `${SITE_ORIGIN}/kr` : `${SITE_ORIGIN}/kr${bare}`;
+  const korean = isKoreanPath(pathname || "/");
+  return {
+    canonical: korean ? ko : en,
+    languages: { en, ko, "x-default": en },
+  };
 }
