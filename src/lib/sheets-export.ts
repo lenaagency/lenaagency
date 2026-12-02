@@ -536,34 +536,37 @@ export function rowsToExportTitles(
   return titles;
 }
 
+/** Titles tab. gid 0 is the instructions sheet and currently returns HTTP 400. */
+const TITLES_GID = "411705756";
+
+function spreadsheetIdFromEnv(): string | null {
+  const id = process.env.GOOGLE_SHEETS_ID?.trim();
+  if (id) return id;
+  const full = process.env.GOOGLE_SHEETS_EXPORT_CSV_URL?.trim() || "";
+  return full.match(/\/spreadsheets\/d\/([^/]+)/)?.[1] || null;
+}
+
 /** Candidate CSV URLs for For-sales Titles (first success wins). */
 export function getSheetsCsvUrls(): string[] {
+  const id = spreadsheetIdFromEnv();
   const full = process.env.GOOGLE_SHEETS_EXPORT_CSV_URL?.trim();
-  if (full) return [full];
-
-  const id = process.env.GOOGLE_SHEETS_ID?.trim();
-  if (!id) return [];
+  if (!id) return full ? [full] : [];
 
   const tab =
     process.env.GOOGLE_SHEETS_TAB?.trim() ||
     process.env.GOOGLE_SHEETS_SHEET_NAME?.trim() ||
     "Titles";
-  const gid = process.env.GOOGLE_SHEETS_GID?.trim();
+  const gidRaw = process.env.GOOGLE_SHEETS_GID?.trim();
+  const gid = !gidRaw || gidRaw === "0" ? TITLES_GID : gidRaw;
 
-  const urls: string[] = [
-    // Most reliable for “anyone with the link” + named Titles tab
+  // The plain export keeps row breaks. gviz currently flattens this sheet
+  // into one line, so the id column disappears and the catalog comes back empty.
+  const urls = [
+    `https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${gid}`,
+    `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&gid=${gid}`,
     `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`,
   ];
-  if (gid) {
-    urls.push(
-      `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&gid=${gid}`,
-      `https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${gid}`
-    );
-  }
-  // Last resort: first tab (often 사용법 — avoid if possible)
-  urls.push(
-    `https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=0`
-  );
+  if (full && !urls.includes(full)) urls.push(full);
   return urls;
 }
 
