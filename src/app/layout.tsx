@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { localeAlternates, SITE_ORIGIN } from "@/lib/locale-path";
+import { isKoreanPath, localeAlternates, SITE_ORIGIN } from "@/lib/locale-path";
 import { DM_Sans, Fraunces } from "next/font/google";
 import { LangProvider } from "@/context/LangContext";
 import AuthSessionProvider from "@/components/AuthSessionProvider";
@@ -53,14 +53,16 @@ export const viewport: Viewport = {
   themeColor: "#faf8f5",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const pathname = (await headers()).get("x-lena-path") || "/";
+  const lang = isKoreanPath(pathname) ? "ko" : "en";
   return (
     <html
-      lang="en"
+      lang={lang}
       className={`${dmSans.variable} ${fraunces.variable}`}
       data-scroll-behavior="smooth"
     >
