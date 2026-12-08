@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { filterRoyaltyRows } from "@/lib/royalty-report";
+import { filterRoyaltyRows, progressBy, rowFlags } from "@/lib/royalty-report";
 import {
   loadRoyaltySnapshot,
   royaltyReportConfigured,
@@ -18,7 +18,9 @@ export async function GET(req: Request) {
 
   const role = session.user.role ?? "publisher";
   const publisherId = session.user.org ?? "";
-  const fresh = new URL(req.url).searchParams.get("fresh") === "1";
+  const params = new URL(req.url).searchParams;
+  const fresh = params.get("fresh") === "1";
+  const year = params.get("year") || String(new Date().getFullYear());
 
   if (!royaltyReportConfigured()) {
     return NextResponse.json(
@@ -38,18 +40,27 @@ export async function GET(req: Request) {
           org: publisherId,
         },
         count: 0,
+        year,
       },
       { headers: { "Cache-Control": "private, no-store" } }
     );
   }
 
   try {
-    const snapshot = await loadRoyaltySnapshot(fresh);
-    const contracts = filterRoyaltyRows(snapshot.contracts, role, publisherId);
+    const snapshot = await loadRoyaltySnapshot(fresh, year);
+    const contracts = filterRoyaltyRows(snapshot.contracts, role, publisherId).map((row) => ({
+      ...row,
+      flags: rowFlags(row),
+    }));
     const isAdmin = role === "admin";
+    const scope = isAdmin ? snapshot.contracts.map((row) => ({ ...row, flags: rowFlags(row) })) : contracts;
     return NextResponse.json(
       {
         contracts,
+        year: snapshot.year || year,
+        reminder: isAdmin ? snapshot.reminder : "",
+        publishersProgress: progressBy(scope, (row) => row.publisherName),
+        rightsholdersProgress: isAdmin ? progressBy(scope, (row) => row.rightsHolder) : [],
         issues: isAdmin ? snapshot.issues : [],
         publishers: isAdmin ? snapshot.publishers : [],
         source: "google_sheets",

@@ -15,8 +15,14 @@
  */
 
 var SPREADSHEET_ID = "1a3K2d3omBrCKYiHXPsLYPgNqTXaRHyBBuTcSScB1RYw";
+var MASTER_ID = "1YqGUGhG3k7mAencYCVzusWpUqEQ8ZFyt8fey1PFEH7k";
 var SCRIPT_SECRET = "";
 var TZ = "Asia/Seoul";
+/** January 1 opens the new reporting year. */
+var YEAR_OPEN_MONTH = 1;
+var YEAR_OPEN_DAY = 1;
+/** false = never write the original 계약목록. true = append one status column only. */
+var WRITE_MASTER_STATUS = false;
 
 function doPost(e) {
   try {
@@ -25,10 +31,14 @@ function doPost(e) {
       return jsonOut_({ ok: false, message: "Invalid secret" });
     }
     var action = String(body.action || "");
-    if (action === "snapshot") return jsonOut_(snapshot_());
+    if (action === "snapshot") return jsonOut_(snapshot_(body));
     if (action === "credential") return jsonOut_(credential_(body.loginId));
     if (action === "setAccount") return jsonOut_(setAccount_(body));
     if (action === "submitReport") return jsonOut_(submitReport_(body));
+    if (action === "approve") return jsonOut_(approve_(body));
+    if (action === "openYear") return jsonOut_(openYear_(Number(body.year)));
+    if (action === "validate") return jsonOut_(nightlyTrigger_());
+    if (action === "installTriggers") return jsonOut_(installTriggers_());
     return jsonOut_({ ok: false, message: "Unknown action" });
   } catch (err) {
     return jsonOut_({
@@ -38,7 +48,52 @@ function doPost(e) {
   }
 }
 
-function snapshot_() {
+var FIELD_COLUMNS = {
+  contractDate: "계약일",
+  rightsHolder: "저작권사",
+  country: "국가",
+  org: "출판사명",
+  title: "도서명",
+  royaltyRate: "인세율",
+  advance: "선인세(계약통화)",
+  currency: "통화",
+  fxRate: "환율",
+  pubDeadline: "출간기한",
+  expiration: "계약만료일",
+  sellOff: "Sell-off",
+  pubDate: "출간일",
+  firstPrintRun: "초판부수",
+  retailPrice: "정가/기준가(KRW)",
+  ebookNetReceipts: "전자/오디오 순수입(KRW)",
+  prevStock: "전년도 재고부수",
+  printed2025: "인쇄부수",
+  destroyed2025: "증정·파기부수",
+  salesQty: "판매부수",
+  totalSold: "누적 판매부수",
+  currentStock: "당기 재고부수",
+  royaltyAmount: "발생인세(KRW)",
+  remainingAdvance: "잔여선인세(KRW)",
+  paymentDue: "추가인세(KRW)",
+};
+
+var PUBLISHER_FIELDS = {
+  pubDate: 1,
+  firstPrintRun: 1,
+  retailPrice: 1,
+  ebookNetReceipts: 1,
+  printed2025: 1,
+  destroyed2025: 1,
+  salesQty: 1,
+  totalSold: 1,
+};
+
+function snapshot_(body) {
+  ensureYearHeaders_();
+  ensureContractColumns_();
+  var year = String((body && body.year) || new Date().getFullYear());
+  var yearRows = sheetObjects_("year_input").filter(function (row) {
+    return String(row.year || "") === year;
+  });
   var publishers = sheetObjects_("publishers").map(function (row) {
     var copy = {};
     var keys = Object.keys(row);
@@ -48,11 +103,18 @@ function snapshot_() {
     }
     return copy;
   });
+  var reminder = "";
+  try {
+    var reminders = sheetObjects_("reminders");
+    if (reminders.length) reminder = String(reminders[reminders.length - 1].text || "");
+  } catch (ignore) {}
   return {
     ok: true,
+    year: year,
     publishers: publishers,
-    contracts: sheetObjects_("contracts"),
+    contracts: yearRows,
     issues: sheetObjects_("issues"),
+    reminder: reminder,
     syncedAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss"),
   };
 }
@@ -107,21 +169,30 @@ function submitReport_(body) {
   var format = String(body.format || "").trim();
   var publisherId = String(body.publisherId || "").trim();
   var asAdmin = body.asAdmin === true;
-  var sh = sheetByName_("contracts");
+  var fields = body.fields || {};
+  var keys = Object.keys(fields);
+  if (!asAdmin) {
+    for (var k = 0; k < keys.length; k++) {
+      if (!PUBLISHER_FIELDS[keys[k]]) {
+        return { ok: false, message: "publisher cannot edit " + keys[k] };
+      }
+    }
+  }
+  ensureYearHeaders_();
+  var sh = sheetByName_("year_input");
   var headers = headerRow_(sh);
+  var year = String(body.year || "");
+  var yearCol = indexOfHeader_(headers, "year");
   var sourceCol = indexOfHeader_(headers, "source_row");
   var idCol = indexOfHeader_(headers, "contract_id");
   var formatCol = indexOfHeader_(headers, "판형");
   var pubCol = indexOfHeader_(headers, "publisher_id");
-  var salesCol = indexOfHeader_(headers, "판매부수");
-  var statusCol = indexOfHeader_(headers, "웹입력상태");
-  var timeCol = indexOfHeader_(headers, "웹입력일시");
-  if (statusCol < 0 || timeCol < 0) {
+  if (indexOfHeader_(headers, "상태") < 0 && indexOfHeader_(headers, "웹입력일시") < 0) {
     return { ok: false, message: "status columns missing" };
   }
 
   var row = 0;
-  if (sourceRow && sourceCol >= 0) row = findRowBy_(sh, sourceCol, sourceRow);
+  if (sourceRow && sourceCol >= 0) row = findYearRow_(sh, yearCol, year, sourceCol, sourceRow);
   if (!row && contractId && format && idCol >= 0 && formatCol >= 0) {
     var last = sh.getLastRow();
     var ids = sh.getRange(2, idCol + 1, Math.max(last - 1, 1), 1).getValues();
@@ -143,15 +214,172 @@ function submitReport_(body) {
     }
   }
 
-  if (body.salesQty != null && String(body.salesQty).trim() !== "" && salesCol >= 0) {
-    var qty = Number(String(body.salesQty).replace(/,/g, ""));
-    if (!isFinite(qty) || qty < 0) return { ok: false, message: "invalid salesQty" };
-    sh.getRange(row, salesCol + 1).setValue(qty);
+  headers = headerRow_(sh);
+  for (var f = 0; f < keys.length; f++) {
+    var key = keys[f];
+    if (!FIELD_COLUMNS[key]) continue;
+    var col = indexOfHeader_(headers, FIELD_COLUMNS[key]);
+    if (col < 0) continue;
+    sh.getRange(row, col + 1).setValue(fields[key] == null ? "" : fields[key]);
   }
+
+  applyAutoColumns_(sh, row, asAdmin, fields);
   var stamp = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss");
-  sh.getRange(row, statusCol + 1).setValue("입력완료");
-  sh.getRange(row, timeCol + 1).setValue(stamp);
+  headers = headerRow_(sh);
+  var statusCol = indexOfHeader_(headers, "상태");
+  if (statusCol < 0) statusCol = indexOfHeader_(headers, "웹입력상태");
+  var timeCol = indexOfHeader_(headers, "웹입력일시");
+  if (!asAdmin || !fields.status) {
+    if (statusCol >= 0) sh.getRange(row, statusCol + 1).setValue("입력완료");
+  }
+  if (timeCol >= 0) sh.getRange(row, timeCol + 1).setValue(stamp);
+  writeMasterStatus_(sh, row, "입력완료");
   return { ok: true, sourceRow: sourceRow, submittedAt: stamp };
+}
+
+function findYearRow_(sh, yearCol, year, sourceCol, sourceRow) {
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var years = yearCol >= 0 ? sh.getRange(2, yearCol + 1, last - 1, 1).getValues() : [];
+  var sources = sh.getRange(2, sourceCol + 1, last - 1, 1).getValues();
+  for (var i = 0; i < sources.length; i++) {
+    if (String(sources[i][0]).trim() !== sourceRow) continue;
+    if (year && years.length && String(years[i][0]).trim() !== year) continue;
+    return i + 2;
+  }
+  return 0;
+}
+
+function ensureContractColumns_() {
+  var sh = sheetByName_("contracts");
+  var names = Object.keys(FIELD_COLUMNS);
+  for (var i = 0; i < names.length; i++) ensureHeader_(sh, FIELD_COLUMNS[names[i]]);
+}
+
+function numCell_(value) {
+  if (value === "" || value == null) return null;
+  var n = Number(String(value).replace(/,/g, "").replace(/\.$/, ""));
+  return isFinite(n) ? n : null;
+}
+
+function readRowObject_(sh, row) {
+  var headers = headerRow_(sh);
+  var values = sh.getRange(row, 1, 1, headers.length).getValues()[0];
+  var obj = {};
+  for (var i = 0; i < headers.length; i++) {
+    if (headers[i]) obj[headers[i]] = values[i];
+  }
+  return obj;
+}
+
+function writeHeader_(sh, header, value) {
+  var col = indexOfHeader_(headerRow_(sh), header);
+  if (col < 0) return;
+  var row = writeHeader_.row;
+  sh.getRange(row, col + 1).setValue(value);
+}
+
+function applyAutoColumns_(sh, row, asAdmin, fields) {
+  var obj = readRowObject_(sh, row);
+  var prev = numCell_(obj["전년도 재고부수"]);
+  var printed = numCell_(obj["인쇄부수"]);
+  var destroyed = numCell_(obj["증정·파기부수"]);
+  var sales = numCell_(obj["판매부수"]);
+  var formula = null;
+  if (prev != null || printed != null || destroyed != null || sales != null) {
+    formula = (prev || 0) + (printed || 0) - (destroyed || 0) - (sales || 0);
+  }
+  var stock = formula;
+  if (asAdmin && fields.currentStock != null && String(fields.currentStock).trim() !== "") {
+    stock = Number(fields.currentStock);
+  }
+  writeHeader_.row = row;
+  writeHeader_(sh, "당기 재고부수", stock == null ? "" : stock);
+
+  if (!(asAdmin && fields.royaltyAmount != null && String(fields.royaltyAmount).trim() !== "")) {
+    var earned = royaltyAmountOf_(obj);
+    if (earned != null) writeHeader_(sh, "발생인세(KRW)", earned);
+  }
+  if (!(asAdmin && fields.paymentDue != null && String(fields.paymentDue).trim() !== "")) {
+    writeGroupExtra_(sh, String(obj.advance_group_id || ""));
+  }
+}
+
+function royaltyAmountOf_(obj) {
+  var tiers = parseTiers_(String(obj["인세율"] || ""));
+  if (!tiers) return null;
+  var format = String(obj["판형"] || "");
+  var net = numCell_(obj["전자/오디오 순수입(KRW)"]);
+  var price = numCell_(obj["정가/기준가(KRW)"]);
+  var sales = numCell_(obj["판매부수"]);
+  var total = numCell_(obj["누적 판매부수"]);
+  if (/전자|오디오|ebook|audio/i.test(format)) {
+    if (net == null) return null;
+    return Math.round(net * tiers[0].rate);
+  }
+  if (sales == null || price == null) {
+    if (net != null) return Math.round(net * tiers[0].rate);
+    return null;
+  }
+  var prev = total == null ? 0 : Math.max(0, total - sales);
+  if (tiers.length === 1) return Math.round(sales * price * tiers[0].rate);
+  var amount = 0;
+  var low = 0;
+  var start = prev;
+  var end = prev + sales;
+  for (var i = 0; i < tiers.length; i++) {
+    var high = tiers[i].upTo == null ? 1e15 : tiers[i].upTo;
+    var from = Math.max(start, low);
+    var to = Math.min(end, high);
+    var copies = Math.max(0, to - from);
+    if (copies > 0) amount += Math.round(copies * price * tiers[i].rate);
+    low = high;
+    if (low >= end) break;
+  }
+  return amount;
+}
+
+function parseTiers_(text) {
+  var re = /(\d+(?:\.\d+)?)\s*%(?:\s+(\d+(?:,\d+)*))?/g;
+  var parts = [];
+  var match;
+  while ((match = re.exec(String(text || "")))) {
+    parts.push({
+      rate: Number(match[1]) / 100,
+      upTo: match[2] ? Number(String(match[2]).replace(/,/g, "")) : null,
+    });
+  }
+  if (!parts.length) return null;
+  if (parts.length === 1) parts[0].upTo = null;
+  return parts;
+}
+
+function writeGroupExtra_(sh, groupId) {
+  if (!groupId) return;
+  var values = sh.getDataRange().getValues();
+  var headers = values[0].map(function (h) {
+    return String(h || "").trim();
+  });
+  var gCol = headers.indexOf("advance_group_id");
+  var eCol = headers.indexOf("발생인세(KRW)");
+  var rCol = headers.indexOf("잔여선인세(KRW)");
+  var xCol = headers.indexOf("추가인세(KRW)");
+  if (gCol < 0 || eCol < 0 || rCol < 0 || xCol < 0) return;
+  var sum = 0;
+  var first = 0;
+  var remaining = null;
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][gCol] || "").trim() !== groupId) continue;
+    if (!first) {
+      first = i + 1;
+      remaining = numCell_(values[i][rCol]);
+    }
+    var earned = numCell_(values[i][eCol]);
+    if (earned != null) sum += earned;
+  }
+  if (!first) return;
+  var extra = remaining == null ? "" : Math.max(0, Math.round(sum - remaining));
+  sh.getRange(first, xCol + 1).setValue(extra);
 }
 
 function sheetByName_(name) {
@@ -236,4 +464,259 @@ function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
     ContentService.MimeType.JSON
   );
+}
+
+var YEAR_HEADERS = [
+  "year", "source_tab", "source_row", "contract_id", "publisher_id", "출판사명",
+  "저작권사", "국가", "도서명", "판형", "계약일", "인세율", "선인세(계약통화)", "통화", "환율",
+  "출간기한", "계약만료일", "Sell-off", "출간일", "초판부수", "정가/기준가(KRW)",
+  "전자/오디오 순수입(KRW)", "전년도 재고부수", "인쇄부수", "증정·파기부수", "판매부수",
+  "누적 판매부수", "당기 재고부수", "발생인세(KRW)", "잔여선인세(KRW)", "추가인세(KRW)",
+  "advance_group_id", "상태", "웹입력일시", "승인일시", "비고"
+];
+
+function ensureYearHeaders_() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sh = ss.getSheetByName("year_input");
+  if (!sh) sh = ss.insertSheet("year_input");
+  if (String(sh.getRange(1, 1).getValue() || "") !== "year") {
+    sh.getRange(1, 1, 1, YEAR_HEADERS.length).setValues([YEAR_HEADERS]);
+  }
+  for (var i = 0; i < YEAR_HEADERS.length; i++) ensureHeader_(sh, YEAR_HEADERS[i]);
+  var reminders = ss.getSheetByName("reminders");
+  if (!reminders) {
+    reminders = ss.insertSheet("reminders");
+    reminders.getRange(1, 1, 1, 2).setValues([["generated_at", "text"]]);
+  }
+}
+
+function openYear_(year) {
+  if (!year) year = new Date().getFullYear();
+  ensureYearHeaders_();
+  var sh = sheetByName_("year_input");
+  var existing = {};
+  var rows = sheetObjects_("year_input");
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i].year) === String(year)) {
+      existing[rows[i].source_tab + ":" + rows[i].source_row] = true;
+    }
+  }
+  var prev = {};
+  for (var p = 0; p < rows.length; p++) {
+    if (String(rows[p].year) !== String(year - 1)) continue;
+    prev[rows[p].source_tab + ":" + rows[p].source_row] = rows[p];
+  }
+  var publishers = sheetObjects_("publishers");
+  var added = 0;
+  added += copyMasterTab_("rights", year, sh, existing, prev, publishers);
+  added += copyMasterTab_("co-pro", year, sh, existing, prev, publishers);
+  return { ok: true, year: year, added: added };
+}
+
+function copyMasterTab_(tab, year, dest, existing, prev, publishers) {
+  var master = SpreadsheetApp.openById(MASTER_ID).getSheetByName(tab);
+  if (!master) return 0;
+  var values = master.getDataRange().getValues();
+  if (values.length < 2) return 0;
+  var headers = values[0].map(function (h) { return String(h || ""); });
+  var added = 0;
+  for (var r = 1; r < values.length; r++) {
+    var file = String(values[r][0] || "").trim();
+    var title = masterCell_(headers, values[r], ["제목"]);
+    if (!file && !title) continue;
+    var key = tab + ":" + String(r + 1);
+    if (existing[key]) continue;
+    var prior = prev[key] || {};
+    var publisherName = masterCell_(headers, values[r], ["출판사"]);
+    var row = blankYearRow_();
+    row[0] = year;
+    row[1] = tab;
+    row[2] = String(r + 1);
+    row[3] = file;
+    row[4] = matchPublisher_(publishers, publisherName);
+    row[5] = publisherName;
+    row[6] = masterCell_(headers, values[r], ["저작권사"]);
+    row[7] = masterCell_(headers, values[r], ["국가"]);
+    row[8] = title;
+    row[9] = tab === "co-pro" ? "공동제작" : "판권";
+    row[10] = masterCell_(headers, values[r], ["계약일", "승인일"]);
+    row[11] = masterCell_(headers, values[r], ["인세율"]);
+    row[12] = masterCell_(headers, values[r], ["선인세"]);
+    row[13] = masterCell_(headers, values[r], ["통화"]);
+    row[14] = masterCell_(headers, values[r], ["환율"]);
+    row[15] = masterCell_(headers, values[r], ["출간기한"]);
+    row[16] = masterCell_(headers, values[r], ["만료"]);
+    row[17] = masterCell_(headers, values[r], ["Sell-off", "Selloff"]);
+    row[18] = prior["출간일"] || masterCell_(headers, values[r], ["출간일"]);
+    row[19] = prior["초판부수"] || masterCell_(headers, values[r], ["초판부수"]);
+    row[20] = prior["정가/기준가(KRW)"] || masterCell_(headers, values[r], ["정가"]);
+    row[22] = prior["당기 재고부수"] || masterCell_(headers, values[r], ["당기 재고", "previous stock"]);
+    row[26] = prior["누적 판매부수"] || masterCell_(headers, values[r], ["누적 판매"]);
+    row[29] = masterCell_(headers, values[r], ["잔여"]);
+    row[31] = tab + ":" + String(r + 1);
+    row[32] = "미입력";
+    dest.appendRow(row);
+    existing[key] = true;
+    added++;
+  }
+  return added;
+}
+
+function blankYearRow_() {
+  var row = [];
+  for (var i = 0; i < YEAR_HEADERS.length; i++) row.push("");
+  return row;
+}
+
+function masterCell_(headers, values, parts) {
+  for (var i = 0; i < headers.length; i++) {
+    var h = headers[i];
+    for (var p = 0; p < parts.length; p++) {
+      if (h.indexOf(parts[p]) >= 0) return values[i];
+    }
+  }
+  return "";
+}
+
+function matchPublisher_(publishers, name) {
+  var want = normName_(name);
+  if (!want) return "";
+  for (var i = 0; i < publishers.length; i++) {
+    if (normName_(publishers[i]["출판사명"]) === want) return publishers[i].publisher_id || "";
+  }
+  for (var j = 0; j < publishers.length; j++) {
+    var have = normName_(publishers[j]["출판사명"]);
+    if (have && (want.indexOf(have) >= 0 || have.indexOf(want) >= 0)) return publishers[j].publisher_id || "";
+  }
+  return "";
+}
+
+function normName_(value) {
+  return String(value || "").toLowerCase().replace(/\s+/g, "").replace(/[()（）].*$/, "");
+}
+
+function approve_(body) {
+  var year = String(body.year || "");
+  var ids = body.sourceRows || [];
+  if (!year || !ids.length) return { ok: false, message: "year and sourceRows required" };
+  var sh = sheetByName_("year_input");
+  var headers = headerRow_(sh);
+  var yearCol = indexOfHeader_(headers, "year");
+  var sourceCol = indexOfHeader_(headers, "source_row");
+  var statusCol = indexOfHeader_(headers, "상태");
+  var approvedCol = indexOfHeader_(headers, "승인일시");
+  var stamp = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss");
+  var n = 0;
+  for (var i = 0; i < ids.length; i++) {
+    var row = findYearRow_(sh, yearCol, year, sourceCol, String(ids[i]));
+    if (!row) continue;
+    var status = String(sh.getRange(row, statusCol + 1).getValue() || "");
+    if (status !== "입력완료" && status !== "승인") continue;
+    sh.getRange(row, statusCol + 1).setValue("승인");
+    if (approvedCol >= 0) sh.getRange(row, approvedCol + 1).setValue(stamp);
+    writeMasterStatus_(sh, row, "승인");
+    n++;
+  }
+  return { ok: true, approved: n };
+}
+
+function writeMasterStatus_(yearSheet, row, status) {
+  if (!WRITE_MASTER_STATUS) return;
+  var obj = readRowObject_(yearSheet, row);
+  var tab = String(obj.source_tab || "");
+  var sourceRow = Number(obj.source_row);
+  if (!tab || !sourceRow) return;
+  var master = SpreadsheetApp.openById(MASTER_ID).getSheetByName(tab);
+  if (!master) return;
+  var headers = headerRow_(master);
+  var col = indexOfHeader_(headers, "인세웹상태");
+  if (col < 0) col = ensureHeader_(master, "인세웹상태");
+  master.getRange(sourceRow, col + 1).setValue(String(obj.year || "") + " " + status);
+}
+
+function nightlyTrigger_() {
+  var year = new Date().getFullYear();
+  if (new Date().getMonth() + 1 < YEAR_OPEN_MONTH) year = year - 1;
+  var result = validateYear_(year);
+  return result;
+}
+
+function validateYear_(year) {
+  ensureYearHeaders_();
+  var rows = sheetObjects_("year_input").filter(function (row) {
+    return String(row.year) === String(year);
+  });
+  var issues = [];
+  var missingPub = {};
+  var missingHolder = {};
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    var stock = numCell_(row["당기 재고부수"]);
+    var sales = numCell_(row["판매부수"]);
+    var printed = numCell_(row["인쇄부수"]);
+    var flags = [];
+    if (stock != null && stock < 0) flags.push("재고 음수");
+    if (sales != null && printed != null && sales > printed) flags.push("판매부수 > 인쇄부수");
+    if (!row["인세율"] && row.source_tab === "rights") flags.push("인세율 없음");
+    if (String(row["상태"] || "미입력") === "미입력") {
+      flags.push("미입력");
+      missingPub[row["출판사명"] || row.publisher_id || "?"] = 1;
+      missingHolder[row["저작권사"] || "?"] = 1;
+    }
+    if (!flags.length) continue;
+    issues.push([
+      "V" + year + "-" + row.source_row,
+      flags[0] === "미입력" ? "보통" : "높음",
+      flags.join(", "),
+      row.source_row,
+      row.contract_id,
+      row["출판사명"],
+      row["도서명"] + " / " + flags.join(", "),
+      "출판사 입력 또는 관리자 확인",
+      "미처리",
+      ""
+    ]);
+  }
+  replaceValidationIssues_(issues);
+  var text = year + "년 인세보고 미입력 출판사: " + Object.keys(missingPub).join(", ")
+    + "\n미입력 저작권사: " + Object.keys(missingHolder).join(", ")
+    + "\n이 문장은 관리자용입니다. 메일은 보내지 않습니다.";
+  var reminders = sheetByName_("reminders");
+  reminders.appendRow([Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss"), text]);
+  return { ok: true, year: year, issues: issues.length, reminder: text };
+}
+
+function replaceValidationIssues_(rows) {
+  var sh = sheetByName_("issues");
+  var values = sh.getDataRange().getValues();
+  for (var r = values.length; r >= 2; r--) {
+    if (String(values[r - 1][0] || "").indexOf("V") === 0) sh.deleteRow(r);
+  }
+  if (!rows.length) return;
+  var start = sh.getLastRow() + 1;
+  sh.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
+}
+
+function openYearTrigger_() {
+  var now = new Date();
+  if (now.getMonth() + 1 !== YEAR_OPEN_MONTH) return;
+  if (now.getDate() !== YEAR_OPEN_DAY) return;
+  openYear_(now.getFullYear());
+}
+
+function installTriggers() {
+  return installTriggers_();
+}
+
+function installTriggers_() {
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    var fn = triggers[i].getHandlerFunction();
+    if (fn === "openYearTrigger_" || fn === "nightlyTrigger_") {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger("openYearTrigger_").timeBased().everyDays(1).atHour(9).create();
+  ScriptApp.newTrigger("nightlyTrigger_").timeBased().everyDays(1).atHour(2).create();
+  return { ok: true, message: "triggers installed" };
 }
