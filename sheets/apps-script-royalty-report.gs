@@ -38,7 +38,49 @@ function doPost(e) {
   }
 }
 
+var FIELD_COLUMNS = {
+  contractDate: "계약일",
+  rightsHolder: "저작권사",
+  country: "국가",
+  org: "출판사명",
+  title: "도서명",
+  royaltyRate: "인세율",
+  advance: "선인세(계약통화)",
+  currency: "통화",
+  fxRate: "환율",
+  pubDeadline: "출간기한",
+  expiration: "계약만료일",
+  sellOff: "Sell-off",
+  pubDate: "출간일",
+  firstPrintRun: "초판부수",
+  retailPrice: "정가/기준가(KRW)",
+  ebookNetReceipts: "전자/오디오 순수입(KRW)",
+  prevStock: "전년도 재고부수",
+  printed2025: "인쇄부수",
+  destroyed2025: "증정·파기부수",
+  salesQty: "판매부수",
+  totalSold: "누적 판매부수",
+  currentStock: "당기 재고부수",
+  royaltyAmount: "발생인세(KRW)",
+  remainingAdvance: "잔여선인세(KRW)",
+  paymentDue: "추가인세(KRW)",
+  stockOverridden: "당기 재고부수_수정",
+};
+
+var PUBLISHER_FIELDS = {
+  pubDate: 1,
+  firstPrintRun: 1,
+  retailPrice: 1,
+  ebookNetReceipts: 1,
+  printed2025: 1,
+  destroyed2025: 1,
+  salesQty: 1,
+  totalSold: 1,
+  currentStock: 1,
+};
+
 function snapshot_() {
+  ensureContractColumns_();
   var publishers = sheetObjects_("publishers").map(function (row) {
     var copy = {};
     var keys = Object.keys(row);
@@ -107,13 +149,22 @@ function submitReport_(body) {
   var format = String(body.format || "").trim();
   var publisherId = String(body.publisherId || "").trim();
   var asAdmin = body.asAdmin === true;
+  var fields = body.fields || {};
+  var keys = Object.keys(fields);
+  if (!asAdmin) {
+    for (var k = 0; k < keys.length; k++) {
+      if (!PUBLISHER_FIELDS[keys[k]]) {
+        return { ok: false, message: "publisher cannot edit " + keys[k] };
+      }
+    }
+  }
+  ensureContractColumns_();
   var sh = sheetByName_("contracts");
   var headers = headerRow_(sh);
   var sourceCol = indexOfHeader_(headers, "source_row");
   var idCol = indexOfHeader_(headers, "contract_id");
   var formatCol = indexOfHeader_(headers, "판형");
   var pubCol = indexOfHeader_(headers, "publisher_id");
-  var salesCol = indexOfHeader_(headers, "판매부수");
   var statusCol = indexOfHeader_(headers, "웹입력상태");
   var timeCol = indexOfHeader_(headers, "웹입력일시");
   if (statusCol < 0 || timeCol < 0) {
@@ -143,15 +194,160 @@ function submitReport_(body) {
     }
   }
 
-  if (body.salesQty != null && String(body.salesQty).trim() !== "" && salesCol >= 0) {
-    var qty = Number(String(body.salesQty).replace(/,/g, ""));
-    if (!isFinite(qty) || qty < 0) return { ok: false, message: "invalid salesQty" };
-    sh.getRange(row, salesCol + 1).setValue(qty);
+  headers = headerRow_(sh);
+  for (var f = 0; f < keys.length; f++) {
+    var key = keys[f];
+    if (!FIELD_COLUMNS[key]) continue;
+    var col = indexOfHeader_(headers, FIELD_COLUMNS[key]);
+    if (col < 0) continue;
+    sh.getRange(row, col + 1).setValue(fields[key] == null ? "" : fields[key]);
   }
+
+  applyAutoColumns_(sh, row, asAdmin, fields);
   var stamp = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss");
-  sh.getRange(row, statusCol + 1).setValue("입력완료");
-  sh.getRange(row, timeCol + 1).setValue(stamp);
+  headers = headerRow_(sh);
+  sh.getRange(row, indexOfHeader_(headers, "웹입력상태") + 1).setValue("입력완료");
+  sh.getRange(row, indexOfHeader_(headers, "웹입력일시") + 1).setValue(stamp);
   return { ok: true, sourceRow: sourceRow, submittedAt: stamp };
+}
+
+function ensureContractColumns_() {
+  var sh = sheetByName_("contracts");
+  var names = Object.keys(FIELD_COLUMNS);
+  for (var i = 0; i < names.length; i++) ensureHeader_(sh, FIELD_COLUMNS[names[i]]);
+}
+
+function numCell_(value) {
+  if (value === "" || value == null) return null;
+  var n = Number(String(value).replace(/,/g, "").replace(/\.$/, ""));
+  return isFinite(n) ? n : null;
+}
+
+function readRowObject_(sh, row) {
+  var headers = headerRow_(sh);
+  var values = sh.getRange(row, 1, 1, headers.length).getValues()[0];
+  var obj = {};
+  for (var i = 0; i < headers.length; i++) {
+    if (headers[i]) obj[headers[i]] = values[i];
+  }
+  return obj;
+}
+
+function writeHeader_(sh, header, value) {
+  var col = indexOfHeader_(headerRow_(sh), header);
+  if (col < 0) return;
+  var row = writeHeader_.row;
+  sh.getRange(row, col + 1).setValue(value);
+}
+
+function applyAutoColumns_(sh, row, asAdmin, fields) {
+  var obj = readRowObject_(sh, row);
+  var prev = numCell_(obj["전년도 재고부수"]);
+  var printed = numCell_(obj["인쇄부수"]);
+  var destroyed = numCell_(obj["증정·파기부수"]);
+  var sales = numCell_(obj["판매부수"]);
+  var formula = null;
+  if (prev != null || printed != null || destroyed != null || sales != null) {
+    formula = (prev || 0) + (printed || 0) - (destroyed || 0) - (sales || 0);
+  }
+  var sentStock = fields.currentStock;
+  var stock = formula;
+  var mark = "";
+  if (sentStock != null && String(sentStock).trim() !== "") {
+    var sent = Number(sentStock);
+    if (formula == null || sent !== formula) {
+      stock = sent;
+      mark = "수정";
+    }
+  }
+  writeHeader_.row = row;
+  writeHeader_(sh, "당기 재고부수", stock == null ? "" : stock);
+  writeHeader_(sh, "당기 재고부수_수정", mark);
+
+  if (!(asAdmin && fields.royaltyAmount != null && String(fields.royaltyAmount).trim() !== "")) {
+    var earned = royaltyAmountOf_(obj);
+    if (earned != null) writeHeader_(sh, "발생인세(KRW)", earned);
+  }
+  if (!(asAdmin && fields.paymentDue != null && String(fields.paymentDue).trim() !== "")) {
+    writeGroupExtra_(sh, String(obj.advance_group_id || ""));
+  }
+}
+
+function royaltyAmountOf_(obj) {
+  var tiers = parseTiers_(String(obj["인세율"] || ""));
+  if (!tiers) return null;
+  var format = String(obj["판형"] || "");
+  var net = numCell_(obj["전자/오디오 순수입(KRW)"]);
+  var price = numCell_(obj["정가/기준가(KRW)"]);
+  var sales = numCell_(obj["판매부수"]);
+  var total = numCell_(obj["누적 판매부수"]);
+  if (/전자|오디오|ebook|audio/i.test(format)) {
+    if (net == null) return null;
+    return Math.round(net * tiers[0].rate);
+  }
+  if (sales == null || price == null) {
+    if (net != null) return Math.round(net * tiers[0].rate);
+    return null;
+  }
+  var prev = total == null ? 0 : Math.max(0, total - sales);
+  if (tiers.length === 1) return Math.round(sales * price * tiers[0].rate);
+  var amount = 0;
+  var low = 0;
+  var start = prev;
+  var end = prev + sales;
+  for (var i = 0; i < tiers.length; i++) {
+    var high = tiers[i].upTo == null ? 1e15 : tiers[i].upTo;
+    var from = Math.max(start, low);
+    var to = Math.min(end, high);
+    var copies = Math.max(0, to - from);
+    if (copies > 0) amount += Math.round(copies * price * tiers[i].rate);
+    low = high;
+    if (low >= end) break;
+  }
+  return amount;
+}
+
+function parseTiers_(text) {
+  var re = /(\d+(?:\.\d+)?)\s*%(?:\s+(\d+(?:,\d+)*))?/g;
+  var parts = [];
+  var match;
+  while ((match = re.exec(String(text || "")))) {
+    parts.push({
+      rate: Number(match[1]) / 100,
+      upTo: match[2] ? Number(String(match[2]).replace(/,/g, "")) : null,
+    });
+  }
+  if (!parts.length) return null;
+  if (parts.length === 1) parts[0].upTo = null;
+  return parts;
+}
+
+function writeGroupExtra_(sh, groupId) {
+  if (!groupId) return;
+  var values = sh.getDataRange().getValues();
+  var headers = values[0].map(function (h) {
+    return String(h || "").trim();
+  });
+  var gCol = headers.indexOf("advance_group_id");
+  var eCol = headers.indexOf("발생인세(KRW)");
+  var rCol = headers.indexOf("잔여선인세(KRW)");
+  var xCol = headers.indexOf("추가인세(KRW)");
+  if (gCol < 0 || eCol < 0 || rCol < 0 || xCol < 0) return;
+  var sum = 0;
+  var first = 0;
+  var remaining = null;
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][gCol] || "").trim() !== groupId) continue;
+    if (!first) {
+      first = i + 1;
+      remaining = numCell_(values[i][rCol]);
+    }
+    var earned = numCell_(values[i][eCol]);
+    if (earned != null) sum += earned;
+  }
+  if (!first) return;
+  var extra = remaining == null ? "" : Math.max(0, Math.round(sum - remaining));
+  sh.getRange(first, xCol + 1).setValue(extra);
 }
 
 function sheetByName_(name) {

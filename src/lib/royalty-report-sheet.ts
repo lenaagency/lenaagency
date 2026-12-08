@@ -149,7 +149,7 @@ export async function submitRoyaltyReport(input: {
   format: string;
   publisherId: string;
   asAdmin: boolean;
-  salesQty: number | null;
+  fields: Record<string, string | number | null>;
 }): Promise<string> {
   const data = await callScript("submitReport", input);
   bustRoyaltyReportCache();

@@ -1,9 +1,16 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, Fragment, useEffect, useMemo, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { useLang } from "@/context/LangContext";
-import type { RoyaltyIssue, RoyaltyPublisherAccount, RoyaltyReportRow } from "@/lib/royalty-report";
+import {
+  PUBLISHER_WRITE_KEYS,
+  REPORT_FIELDS,
+  formulaCurrentStock,
+  type RoyaltyIssue,
+  type RoyaltyPublisherAccount,
+  type RoyaltyReportRow,
+} from "@/lib/royalty-report";
 
 type Tab = "contracts" | "issues" | "accounts";
 
@@ -33,7 +40,8 @@ export default function RoyaltiesPage() {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("contracts");
   const [saving, setSaving] = useState("");
-  const [salesDraft, setSalesDraft] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
   const [account, setAccount] = useState({
     publisherId: "",
     loginId: "",
@@ -75,12 +83,45 @@ export default function RoyaltiesPage() {
 
   const warnings = (data?.contracts || []).filter((row) => row.advanceWarning);
 
-  async function complete(row: RoyaltyReportRow) {
+  function openEditor(row: RoyaltyReportRow) {
+    const key = row.sourceRow || `${row.contractId}-${row.format}`;
+    const next: Record<string, string> = {};
+    for (const field of REPORT_FIELDS) {
+      const value = (row as unknown as Record<string, unknown>)[field.key];
+      next[field.key] = value == null ? "" : String(value);
+    }
+    setDraft(next);
+    setEditing(key);
+  }
+
+  async function saveRow(row: RoyaltyReportRow) {
     const key = row.sourceRow || `${row.contractId}-${row.format}`;
     setSaving(key);
     setError("");
+    const isAdmin = role === "admin";
+    const fields: Record<string, string | number | null> = {};
+    const writeKey: Record<string, string> = {
+      publisherName: "org",
+      listPrice: "retailPrice",
+      netReceipts: "ebookNetReceipts",
+      printed: "printed2025",
+      destroyed: "destroyed2025",
+      stock: "currentStock",
+      groupExtraRoyalty: "paymentDue",
+    };
+    for (const field of REPORT_FIELDS) {
+      const scriptKey = writeKey[field.key] || field.key;
+      if (!isAdmin && !PUBLISHER_WRITE_KEYS.includes(scriptKey as (typeof PUBLISHER_WRITE_KEYS)[number])) {
+        continue;
+      }
+      const text = draft[field.key] ?? "";
+      if (field.kind === "number") {
+        fields[scriptKey] = text.trim() === "" ? null : Number(text.replace(/,/g, ""));
+      } else {
+        fields[scriptKey] = text;
+      }
+    }
     try {
-      const salesText = salesDraft[key];
       const res = await fetch("/api/royalties/update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -88,7 +129,7 @@ export default function RoyaltiesPage() {
           sourceRow: row.sourceRow,
           contractId: row.contractId,
           format: row.format,
-          salesQty: salesText == null || salesText.trim() === "" ? null : Number(salesText),
+          fields,
         }),
       });
       const body = (await res.json()) as { error?: string };
@@ -96,6 +137,7 @@ export default function RoyaltiesPage() {
         setError(body.error || t("Save failed.", "저장에 실패했습니다."));
         return;
       }
+      setEditing(null);
       await load();
     } finally {
       setSaving("");
@@ -219,77 +261,118 @@ export default function RoyaltiesPage() {
               <table className="royalty-table royalty-table-list">
                 <thead>
                   <tr>
-                    <th>{t("Contract", "계약")}</th>
+                    <th>{t("Agreement date", "계약일")}</th>
                     <th>{t("Title", "도서")}</th>
-                    <th>{t("Format", "판형")}</th>
-                    <th>{t("Sales", "판매부수")}</th>
-                    <th>{t("Earned", "발생인세")}</th>
-                    <th>{t("Remaining advance", "잔여선인세")}</th>
-                    <th>{t("Additional", "추가인세")}</th>
-                    <th>{t("Status", "상태")}</th>
+                    <th>{t("Publisher", "출판사")}</th>
+                    <th>{t("Rights holder", "저작권사")}</th>
+                    <th>{t("Royalty rate", "인세율")}</th>
+                    <th>{t("Advance", "선인세")}</th>
+                    <th>{t("Currency", "통화")}</th>
                     <th></th>
+                    <th>{t("Status", "완료여부")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((row) => {
                     const key = row.sourceRow || `${row.contractId}-${row.format}`;
+                    const open = editing === key;
+                    const formula = formulaCurrentStock(row);
                     return (
-                      <tr key={key}>
-                        <td>
-                          {row.contractId}
-                          <div className="royalty-muted">{row.publisherName}</div>
-                          {role === "admin" && row.advanceWarning ? (
-                            <div className="royalty-banner" style={{ margin: "6px 0 0", padding: "4px 8px" }}>
-                              {t("Check the advance link", "선인세 관계 확인필요")}
-                            </div>
-                          ) : null}
-                        </td>
-                        <td>{row.title}</td>
-                        <td>{row.format}</td>
-                        <td>
-                          {data?.canEdit ? (
-                            <input
-                              className="royalty-search"
-                              style={{ minWidth: 80, width: 90 }}
-                              inputMode="numeric"
-                              value={salesDraft[key] ?? (row.salesQty == null ? "" : String(row.salesQty))}
-                              onChange={(e) =>
-                                setSalesDraft((prev) => ({ ...prev, [key]: e.target.value }))
-                              }
-                              aria-label={t("Sales copies", "판매부수")}
-                            />
-                          ) : (
-                            money(row.salesQty)
-                          )}
-                        </td>
-                        <td>{money(row.royaltyAmount)}</td>
-                        <td>
-                          {row.groupBalanceMissing
-                            ? t("Check", "확인필요")
-                            : money(row.remainingAdvance)}
-                        </td>
-                        <td>{row.groupExtraRoyalty == null ? "—" : money(row.groupExtraRoyalty)}</td>
-                        <td>
-                          {row.webStatus || t("Not entered", "미입력")}
-                          {row.webSubmittedAt ? (
-                            <div className="royalty-muted">{row.webSubmittedAt}</div>
-                          ) : null}
-                        </td>
-                        <td>
-                          {data?.canEdit && data.writeEnabled ? (
-                            <button
-                              className="btn btn-primary"
-                              type="button"
-                              disabled={saving === key}
-                              onClick={() => complete(row)}
-                            >
-                              {saving === key
-                                ? t("Saving…", "저장 중…")
-                                : t("Mark complete", "입력완료")}
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
+                      <Fragment key={key}>
+                        <tr>
+                          <td>{row.contractDate || "—"}</td>
+                          <td>
+                            {row.title}
+                            <div className="royalty-muted">{row.format}</div>
+                            {role === "admin" && row.advanceWarning ? (
+                              <div className="royalty-banner" style={{ margin: "6px 0 0", padding: "4px 8px" }}>
+                                {t("Check the advance link", "선인세 관계 확인필요")}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td>{row.publisherName}</td>
+                          <td>{row.rightsHolder || "—"}</td>
+                          <td>{row.royaltyRate || "—"}</td>
+                          <td>{money(row.advance)}</td>
+                          <td>{row.currency || "—"}</td>
+                          <td>
+                            {data?.canEdit ? (
+                              <button className="btn btn-secondary" type="button" onClick={() => openEditor(row)}>
+                                {t("Enter", "입력")}
+                              </button>
+                            ) : null}
+                          </td>
+                          <td>
+                            {row.webStatus === "입력완료"
+                              ? t("Complete", "완료")
+                              : t("Incomplete", "미완료")}
+                          </td>
+                        </tr>
+                        {open ? (
+                          <tr>
+                            <td colSpan={9}>
+                              <div className="form-card" style={{ margin: 12 }}>
+                                {REPORT_FIELDS.map((field) => {
+                                  const scriptKey =
+                                    field.key === "publisherName"
+                                      ? "org"
+                                      : field.key === "listPrice"
+                                        ? "retailPrice"
+                                        : field.key === "netReceipts"
+                                          ? "ebookNetReceipts"
+                                          : field.key === "printed"
+                                            ? "printed2025"
+                                            : field.key === "destroyed"
+                                              ? "destroyed2025"
+                                              : field.key === "stock"
+                                                ? "currentStock"
+                                                : field.key === "groupExtraRoyalty"
+                                                  ? "paymentDue"
+                                                  : field.key;
+                                  const editable =
+                                    role === "admin" ||
+                                    PUBLISHER_WRITE_KEYS.includes(
+                                      scriptKey as (typeof PUBLISHER_WRITE_KEYS)[number]
+                                    );
+                                  return (
+                                    <div className="form-row" key={field.key}>
+                                      <label htmlFor={`${key}-${field.key}`}>
+                                        {t(field.en, field.ko)}
+                                        {field.key === "stock" && row.stockOverridden === "수정"
+                                          ? ` (${t("edited", "수정")})`
+                                          : ""}
+                                      </label>
+                                      <input
+                                        id={`${key}-${field.key}`}
+                                        disabled={!editable}
+                                        value={draft[field.key] ?? ""}
+                                        onChange={(e) =>
+                                          setDraft((prev) => ({ ...prev, [field.key]: e.target.value }))
+                                        }
+                                      />
+                                      {field.key === "stock" && formula != null ? (
+                                        <p className="royalty-muted">
+                                          {t("Calculated", "계산값")} {money(formula)}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  );
+                                })}
+                                <button
+                                  className="btn btn-primary"
+                                  type="button"
+                                  disabled={saving === key || !data?.writeEnabled}
+                                  onClick={() => saveRow(row)}
+                                >
+                                  {saving === key
+                                    ? t("Saving…", "저장 중…")
+                                    : t("Save royalty report", "인세보고 저장")}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
                     );
                   })}
                 </tbody>

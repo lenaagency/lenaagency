@@ -1,15 +1,39 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { filterRoyaltyRows } from "@/lib/royalty-report";
+import { filterRoyaltyRows, publisherWriteViolation } from "@/lib/royalty-report";
 import {
   loadRoyaltySnapshot,
   royaltyReportConfigured,
   submitRoyaltyReport,
 } from "@/lib/royalty-report-sheet";
 
+const NUMBER_KEYS = new Set([
+  "advance",
+  "fxRate",
+  "firstPrintRun",
+  "retailPrice",
+  "ebookNetReceipts",
+  "prevStock",
+  "printed2025",
+  "destroyed2025",
+  "salesQty",
+  "totalSold",
+  "currentStock",
+  "royaltyAmount",
+  "remainingAdvance",
+  "paymentDue",
+]);
+
+function fieldValue(raw: unknown, key: string): string | number | null {
+  if (raw == null || raw === "") return null;
+  if (!NUMBER_KEYS.has(key)) return String(raw);
+  const n = Number(String(raw).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
 /**
- * Publisher marks one of their contracts 입력완료 and may set 판매부수.
- * The sheet write is refused unless publisher_id matches the session.
+ * Save one contract. Publishers may send only the nine input fields.
+ * Stock, earned royalty, and group excess are calculated here and again in Apps Script.
  */
 export async function POST(req: Request) {
   const session = await auth();
@@ -31,13 +55,20 @@ export async function POST(req: Request) {
     sourceRow?: string;
     contractId?: string;
     format?: string;
-    salesQty?: number | null;
+    fields?: Record<string, unknown>;
   } | null;
   const sourceRow = String(body?.sourceRow || "").trim();
   const contractId = String(body?.contractId || "").trim();
   const format = String(body?.format || "").trim();
-  if (!sourceRow && !(contractId && format)) {
-    return NextResponse.json({ error: "contract required" }, { status: 400 });
+  const rawFields = body?.fields || {};
+  if (role !== "admin") {
+    const blocked = publisherWriteViolation(rawFields);
+    if (blocked) {
+      return NextResponse.json(
+        { error: `publisher cannot edit ${blocked}` },
+        { status: 403 }
+      );
+    }
   }
 
   const publisherId = session.user.org ?? "";
@@ -52,14 +83,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  let salesQty: number | null = null;
-  if (body?.salesQty != null && String(body.salesQty).trim() !== "") {
-    salesQty = Number(body.salesQty);
-    if (!Number.isFinite(salesQty) || salesQty < 0) {
-      return NextResponse.json({ error: "invalid salesQty" }, { status: 400 });
-    }
+  const fields: Record<string, string | number | null> = {};
+  for (const [key, value] of Object.entries(rawFields)) {
+    fields[key] = fieldValue(value, key);
   }
-
   try {
     const submittedAt = await submitRoyaltyReport({
       sourceRow: row.sourceRow,
@@ -67,7 +94,7 @@ export async function POST(req: Request) {
       format: row.format,
       publisherId: row.publisherId,
       asAdmin: role === "admin",
-      salesQty,
+      fields,
     });
     return NextResponse.json({ ok: true, submittedAt });
   } catch (err) {
