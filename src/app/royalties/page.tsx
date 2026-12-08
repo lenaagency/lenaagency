@@ -513,6 +513,37 @@ export default function RoyaltiesPage() {
         ) : null}
 
         {tab === "accounts" && role === "admin" ? (
+          <>
+          <p className="royalty-muted">
+            {t(
+              "Bulk issue creates an ID and a random password for every active publisher that does not have a login yet. The sheet stores only the hash. Download and keep the CSV; it is not saved.",
+              "일괄 발급은 로그인 아이디가 없는 활성 출판사에 아이디와 임의 비밀번호를 만듭니다. 시트에는 해시만 저장됩니다. CSV는 이 다운로드에만 있으니 따로 보관하세요."
+            )}
+          </p>
+          <p>
+            <a className="btn btn-secondary" href="/api/royalties/accounts/bulk" onClick={(e) => {
+              e.preventDefault();
+              fetch("/api/royalties/accounts/bulk", { method: "POST" })
+                .then(async (res) => {
+                  if (!res.ok) {
+                    const body = (await res.json().catch(() => ({}))) as { error?: string };
+                    setError(body.error || t("Bulk issue failed.", "일괄 발급에 실패했습니다."));
+                    return;
+                  }
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = "publisher-logins-once.csv";
+                  link.click();
+                  URL.revokeObjectURL(url);
+                  await load();
+                })
+                .catch(() => setError(t("Bulk issue failed.", "일괄 발급에 실패했습니다.")));
+            }}>
+              {t("Issue logins for publishers without one", "계정 없는 출판사 일괄 발급")}
+            </a>
+          </p>
           <form className="form-card" onSubmit={issueAccount} style={{ maxWidth: 480 }}>
             <div className="form-row">
               <label htmlFor="publisherId">{t("Publisher", "출판사")}</label>
@@ -581,6 +612,7 @@ export default function RoyaltiesPage() {
               {t("Passwords are stored as hashes.", "비밀번호는 해시로만 저장됩니다.")}
             </p>
           </form>
+          </>
         ) : null}
       </div>
     </section>

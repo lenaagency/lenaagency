@@ -18,9 +18,9 @@ var SPREADSHEET_ID = "1a3K2d3omBrCKYiHXPsLYPgNqTXaRHyBBuTcSScB1RYw";
 var MASTER_ID = "1YqGUGhG3k7mAencYCVzusWpUqEQ8ZFyt8fey1PFEH7k";
 var SCRIPT_SECRET = "";
 var TZ = "Asia/Seoul";
-/** She confirms this date. January 15 opens the new reporting year. */
+/** January 1 opens the new reporting year. */
 var YEAR_OPEN_MONTH = 1;
-var YEAR_OPEN_DAY = 15;
+var YEAR_OPEN_DAY = 1;
 /** false = never write the original 계약목록. true = append one status column only. */
 var WRITE_MASTER_STATUS = false;
 
@@ -702,6 +702,10 @@ function openYearTrigger_() {
   if (now.getMonth() + 1 !== YEAR_OPEN_MONTH) return;
   if (now.getDate() !== YEAR_OPEN_DAY) return;
   openYear_(now.getFullYear());
+}
+
+function installTriggers() {
+  return installTriggers_();
 }
 
 function installTriggers_() {
