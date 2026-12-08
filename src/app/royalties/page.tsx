@@ -338,9 +338,6 @@ export default function RoyaltiesPage() {
                                     <div className="form-row" key={field.key}>
                                       <label htmlFor={`${key}-${field.key}`}>
                                         {t(field.en, field.ko)}
-                                        {field.key === "stock" && row.stockOverridden === "수정"
-                                          ? ` (${t("edited", "수정")})`
-                                          : ""}
                                       </label>
                                       <input
                                         id={`${key}-${field.key}`}

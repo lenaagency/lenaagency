@@ -35,7 +35,6 @@ function sheetRows(rows: RoyaltyReportRow[]) {
     해당년도판매부수: num(row.salesQty),
     누적판매부수: num(row.totalSold),
     당기재고부수: num(row.stock),
-    재고수정: row.stockOverridden,
     해당년도인세발생금액: num(row.royaltyAmount),
     선인세잔여금액: num(row.remainingAdvance),
     추가인세발생금액: num(row.groupExtraRoyalty),

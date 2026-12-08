@@ -118,7 +118,6 @@ export const PUBLISHER_WRITE_KEYS = [
   "destroyed2025",
   "salesQty",
   "totalSold",
-  "currentStock",
 ] as const;
 
 const PUBLISHER_WRITE = new Set<string>(PUBLISHER_WRITE_KEYS);

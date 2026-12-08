@@ -64,7 +64,6 @@ var FIELD_COLUMNS = {
   royaltyAmount: "발생인세(KRW)",
   remainingAdvance: "잔여선인세(KRW)",
   paymentDue: "추가인세(KRW)",
-  stockOverridden: "당기 재고부수_수정",
 };
 
 var PUBLISHER_FIELDS = {
@@ -76,7 +75,6 @@ var PUBLISHER_FIELDS = {
   destroyed2025: 1,
   salesQty: 1,
   totalSold: 1,
-  currentStock: 1,
 };
 
 function snapshot_() {
@@ -250,19 +248,12 @@ function applyAutoColumns_(sh, row, asAdmin, fields) {
   if (prev != null || printed != null || destroyed != null || sales != null) {
     formula = (prev || 0) + (printed || 0) - (destroyed || 0) - (sales || 0);
   }
-  var sentStock = fields.currentStock;
   var stock = formula;
-  var mark = "";
-  if (sentStock != null && String(sentStock).trim() !== "") {
-    var sent = Number(sentStock);
-    if (formula == null || sent !== formula) {
-      stock = sent;
-      mark = "수정";
-    }
+  if (asAdmin && fields.currentStock != null && String(fields.currentStock).trim() !== "") {
+    stock = Number(fields.currentStock);
   }
   writeHeader_.row = row;
   writeHeader_(sh, "당기 재고부수", stock == null ? "" : stock);
-  writeHeader_(sh, "당기 재고부수_수정", mark);
 
   if (!(asAdmin && fields.royaltyAmount != null && String(fields.royaltyAmount).trim() !== "")) {
     var earned = royaltyAmountOf_(obj);
