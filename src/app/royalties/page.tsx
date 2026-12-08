@@ -36,6 +36,301 @@ function money(value: number | null): string {
   return value.toLocaleString("ko-KR");
 }
 
+function scriptKeyFor(fieldKey: string): string {
+  if (fieldKey === "publisherName") return "org";
+  if (fieldKey === "listPrice") return "retailPrice";
+  if (fieldKey === "netReceipts") return "ebookNetReceipts";
+  if (fieldKey === "printed") return "printed2025";
+  if (fieldKey === "destroyed") return "destroyed2025";
+  if (fieldKey === "stock") return "currentStock";
+  if (fieldKey === "groupExtraRoyalty") return "paymentDue";
+  return fieldKey;
+}
+
+const AUTO_KEYS = new Set(["stock", "royaltyAmount", "groupExtraRoyalty"]);
+
+function listTitle(row: RoyaltyReportRow): string {
+  const match = row.title.match(/\[([^\]]+)\]\s*$/);
+  return match ? match[1] : row.title;
+}
+
+function PublisherReport({
+  t,
+  data,
+  error,
+  query,
+  setQuery,
+  filtered,
+  year,
+  editing,
+  draft,
+  setDraft,
+  openEditor,
+  closeEditor,
+  saveRow,
+  saving,
+  load,
+}: {
+  t: (en: string, ko: string) => string;
+  data: ApiResponse | null;
+  error: string;
+  query: string;
+  setQuery: (value: string) => void;
+  filtered: RoyaltyReportRow[];
+  year: string;
+  editing: string | null;
+  draft: Record<string, string>;
+  setDraft: (value: Record<string, string>) => void;
+  openEditor: (row: RoyaltyReportRow) => void;
+  closeEditor: () => void;
+  saveRow: (row: RoyaltyReportRow) => void;
+  saving: string;
+  load: () => Promise<void>;
+}) {
+  const editingRow = filtered.find(
+    (row) => (row.sourceRow || `${row.contractId}-${row.format}`) === editing
+  );
+  const complete = filtered.filter(
+    (row) => row.webStatus === "입력완료" || row.webStatus === "승인"
+  ).length;
+
+  return (
+    <section className="section">
+      <div className="container">
+        <div className="section-head royalty-head">
+          <div>
+            <h2>{t("Royalty reports", "인세보고")}</h2>
+            <p>
+              {t(
+                "View contracts and enter royalty report fields. Changes save to the contract list.",
+                "계약을 확인하고 인세보고 항목을 직접 입력하세요. 저장 시 계약목록에 반영됩니다."
+              )}
+            </p>
+          </div>
+          <div className="royalty-user-bar">
+            <div className="royalty-user-meta">
+              <strong>{data?.user.name || data?.user.email}</strong>
+              <span>{t(`Publisher · ${data?.user.name || "—"}`, `출판사 · ${data?.user.name || "—"}`)}</span>
+            </div>
+            <button type="button" className="btn btn-ghost" onClick={() => signOut({ callbackUrl: "/" })}>
+              {t("Sign out", "로그아웃")}
+            </button>
+          </div>
+        </div>
+
+        <div className="royalty-toolbar">
+          <input
+            className="royalty-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t(
+              "Search title, publisher, rights holder, file no…",
+              "도서명, 출판사, 저작권사, 파일번호 검색…"
+            )}
+            aria-label={t("Search", "검색")}
+          />
+          <button type="button" className="btn btn-secondary" onClick={() => load()}>
+            {t("Refresh", "새로고침")}
+          </button>
+          <a
+            className="btn btn-primary"
+            href={`/api/royalties/export?year=${encodeURIComponent(year)}&q=${encodeURIComponent(query)}`}
+          >
+            {t("Download Excel", "엑셀 다운로드")}
+          </a>
+        </div>
+
+        {data?.source === "google_sheets" && !error ? (
+          <p className="royalty-source-ok">
+            {t("Web edits write back to the sheet.", "웹 입력이 시트에 저장됩니다.")}
+          </p>
+        ) : (
+          <p className="royalty-banner">
+            {error || t("No contract data loaded.", "계약 데이터가 없습니다.")}
+          </p>
+        )}
+
+        <div className="royalty-totals">
+          <div className="royalty-total-chip">
+            <span>{t("Contracts", "계약 수")}</span>
+            <strong>{filtered.length}</strong>
+          </div>
+          <div className="royalty-total-chip">
+            <span>{t("Complete", "완료")}</span>
+            <strong>{complete}</strong>
+          </div>
+          <div className="royalty-total-chip">
+            <span>{t("Incomplete", "미완료")}</span>
+            <strong>{filtered.length - complete}</strong>
+          </div>
+        </div>
+
+        <div className="royalty-table-wrap">
+          <table className="royalty-table royalty-table-list">
+            <colgroup>
+              <col className="col-date" />
+              <col className="col-title" />
+              <col className="col-publisher" />
+              <col className="col-holder" />
+              <col className="col-rate" />
+              <col className="col-advance" />
+              <col className="col-currency" />
+              <col className="col-action" />
+              <col className="col-status" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>{t("Agreement date", "계약일")}</th>
+                <th>{t("Title", "도서")}</th>
+                <th>{t("Publisher", "출판사")}</th>
+                <th>{t("Rights holder", "저작권사")}</th>
+                <th>{t("Royalty rate", "인세율")}</th>
+                <th>{t("Advance", "선인세")}</th>
+                <th>{t("Currency", "통화")}</th>
+                <th>{t("Enter report", "인세입력")}</th>
+                <th>{t("Status", "완료여부")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="royalty-empty">
+                    {t("No contracts found for your account.", "계정에 연결된 계약이 없습니다.")}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((row) => {
+                  const done = row.webStatus === "입력완료" || row.webStatus === "승인";
+                  const main = listTitle(row);
+                  return (
+                    <tr key={row.sourceRow || row.contractId}>
+                      <td className="royalty-nowrap cell-date">{row.contractDate || "—"}</td>
+                      <td className="cell-title">
+                        <div className="royalty-title-cell">
+                          <strong title={row.title}>{main}</strong>
+                          {main !== row.title ? (
+                            <span className="royalty-sub" title={row.title}>
+                              {row.title.replace(/\s*\[[^\]]+\]\s*$/, "")}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="cell-publisher">
+                        <div className="cell-clamp" title={row.publisherName}>{row.publisherName || "—"}</div>
+                      </td>
+                      <td className="cell-holder">
+                        <div className="cell-clamp" title={row.rightsHolder}>{row.rightsHolder || "—"}</div>
+                      </td>
+                      <td className="cell-rate">
+                        <div className="cell-clamp" title={row.royaltyRate}>{row.royaltyRate || "—"}</div>
+                      </td>
+                      <td className="royalty-nowrap cell-advance">{money(row.advance)}</td>
+                      <td className="cell-currency">{row.currency || "—"}</td>
+                      <td className="cell-action">
+                        <button type="button" className="btn royalty-edit-btn btn-primary" onClick={() => openEditor(row)}>
+                          {t("Enter", "인세입력")}
+                        </button>
+                      </td>
+                      <td className="cell-status">
+                        <span className={`royalty-complete-badge ${done ? "is-complete" : "is-incomplete"}`}>
+                          {done ? t("Complete", "완료") : t("Incomplete", "미완료")}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <p className="form-note" style={{ marginTop: 20 }}>
+          {t(
+            "Click “Enter report” to fill figures. Saving marks the row complete.",
+            "「인세입력」에서 수치를 작성하세요. 저장하면 입력완료로 표시됩니다."
+          )}
+        </p>
+      </div>
+
+      {editingRow ? (
+        <div
+          className="royalty-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeEditor();
+          }}
+        >
+          <div className="royalty-modal" role="dialog" aria-modal="true" aria-labelledby="royalty-edit-title">
+            <div className="royalty-modal-head">
+              <div id="royalty-edit-title" className="royalty-title-head-block royalty-title-head-in-modal">
+                <div className="royalty-title-head-value">{listTitle(editingRow)}</div>
+              </div>
+              <button type="button" className="btn btn-ghost royalty-modal-close" onClick={closeEditor}>
+                {t("Close", "닫기")}
+              </button>
+            </div>
+            <div className="royalty-field-legend">
+              <span className="royalty-legend-member">{t("Member input", "회원 입력")}</span>
+              <span className="royalty-legend-auto">{t("Auto-calculated", "자동 계산")}</span>
+              <span className="royalty-legend-sheet">{t("Sheet only (read-only)", "시트 전용 · 수정 불가")}</span>
+            </div>
+            <div className="royalty-edit-grid">
+              {REPORT_FIELDS.map((field) => {
+                const scriptKey = scriptKeyFor(field.key);
+                const isAuto = AUTO_KEYS.has(field.key);
+                const isMember = PUBLISHER_WRITE_KEYS.includes(
+                  scriptKey as (typeof PUBLISHER_WRITE_KEYS)[number]
+                );
+                const locked = !isMember;
+                return (
+                  <div
+                    className={[
+                      "form-row",
+                      isMember ? "royalty-field-member" : "",
+                      isAuto ? "royalty-field-auto" : "",
+                      !isMember && !isAuto ? "royalty-field-sheet" : "",
+                    ].filter(Boolean).join(" ")}
+                    key={field.key}
+                  >
+                    <label htmlFor={`pub-${field.key}`}>
+                      {t(field.en, field.ko)}
+                      {isMember ? <span className="royalty-field-tag member-tag">{t("input", "입력")}</span> : null}
+                      {isAuto ? <span className="royalty-field-tag auto-tag">{t("auto", "자동")}</span> : null}
+                      {!isMember && !isAuto ? (
+                        <span className="royalty-field-tag sheet-tag">{t("sheet", "시트")}</span>
+                      ) : null}
+                    </label>
+                    <input
+                      id={`pub-${field.key}`}
+                      type={field.kind === "number" ? "number" : "text"}
+                      inputMode={field.kind === "number" ? "decimal" : undefined}
+                      value={draft[field.key] ?? ""}
+                      readOnly={locked}
+                      tabIndex={locked ? -1 : undefined}
+                      onChange={(e) => setDraft({ ...draft, [field.key]: e.target.value })}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="royalty-modal-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={saving === editing || !data?.writeEnabled}
+                onClick={() => saveRow(editingRow)}
+              >
+                {saving === editing ? t("Saving…", "저장 중…") : t("Save royalty report", "인세보고 저장")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export default function RoyaltiesPage() {
   const { t } = useLang();
   const { data: session } = useSession();
@@ -47,6 +342,9 @@ export default function RoyaltiesPage() {
   const [tab, setTab] = useState<Tab>("contracts");
   const [saving, setSaving] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  function closeEditor() {
+    setEditing(null);
+  }
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [account, setAccount] = useState({
     publisherId: "",
@@ -168,6 +466,28 @@ export default function RoyaltiesPage() {
     setAccountMsg(t(`Issued ${body.loginId}.`, `${body.loginId} 계정을 발급했습니다.`));
     setAccount((prev) => ({ ...prev, password: "" }));
     await load();
+  }
+
+  if (role !== "admin") {
+    return (
+      <PublisherReport
+        t={t}
+        data={data}
+        error={error}
+        query={query}
+        setQuery={setQuery}
+        filtered={filtered}
+        year={year}
+        editing={editing}
+        draft={draft}
+        setDraft={setDraft}
+        openEditor={openEditor}
+        closeEditor={closeEditor}
+        saveRow={saveRow}
+        saving={saving}
+        load={load}
+      />
+    );
   }
 
   return (
