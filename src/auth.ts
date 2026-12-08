@@ -1,7 +1,9 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "@/auth.config";
+import bcrypt from "bcryptjs";
 import { findMemberByEmail, verifyMemberPassword } from "@/lib/members";
+import { publisherCredential } from "@/lib/royalty-report-sheet";
 import type { MemberRole } from "@/lib/royalty-types";
 
 declare module "next-auth" {
@@ -29,25 +31,39 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const email = String(credentials?.email ?? "")
-          .toLowerCase()
-          .trim();
+        const login = String(credentials?.email ?? "").trim();
         const password = String(credentials?.password ?? "");
-        if (!email || !password) return null;
+        if (!login || !password) return null;
 
-        const member = await findMemberByEmail(email);
-        if (!member) return null;
+        if (login.includes("@")) {
+          const member = await findMemberByEmail(login.toLowerCase());
+          if (member && (await verifyMemberPassword(member, password))) {
+            return {
+              id: member.email,
+              email: member.email,
+              name: member.name,
+              role: member.role,
+              org: member.org,
+            };
+          }
+        }
 
-        const ok = await verifyMemberPassword(member, password);
-        if (!ok) return null;
-
-        return {
-          id: member.email,
-          email: member.email,
-          name: member.name,
-          role: member.role,
-          org: member.org,
-        };
+        try {
+          const publisher = await publisherCredential(login);
+          if (!publisher) return null;
+          if (publisher.active.trim().toUpperCase() === "N") return null;
+          const matches = await bcrypt.compare(password, publisher.passwordHash);
+          if (!matches) return null;
+          return {
+            id: publisher.loginId,
+            email: publisher.loginId,
+            name: publisher.name,
+            role: "publisher" as MemberRole,
+            org: publisher.publisherId,
+          };
+        } catch {
+          return null;
+        }
       },
     }),
   ],

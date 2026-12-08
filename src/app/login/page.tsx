@@ -46,8 +46,8 @@ function LoginForm() {
       if (res?.error) {
         setError(
           t(
-            "Invalid email or password. Contact LENA Agency for an account.",
-            "이메일 또는 비밀번호가 올바르지 않습니다. 계정은 레나에이전시에 문의해 주세요."
+            "Invalid ID or password. Contact LENA Agency for an account.",
+            "아이디 또는 비밀번호가 올바르지 않습니다. 계정은 레나에이전시에 문의해 주세요."
           )
         );
         setLoading(false);
@@ -77,15 +77,15 @@ function LoginForm() {
 
         <form className="form-card login-card" onSubmit={onSubmit}>
           <div className="form-row">
-            <label htmlFor="email">{t("Email", "이메일")}</label>
+            <label htmlFor="email">{t("ID", "아이디")}</label>
             <input
               id="email"
-              type="email"
+              type="text"
               autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@publisher.com"
+              placeholder={t("Publisher ID", "출판사 아이디")}
             />
           </div>
           <div className="form-row">
