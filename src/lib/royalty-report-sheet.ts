@@ -14,6 +14,8 @@ type ScriptOk = {
   contracts?: Record<string, unknown>[];
   issues?: Record<string, unknown>[];
   syncedAt?: string;
+  year?: string;
+  reminder?: string;
   loginId?: string;
   publisherId?: string;
   name?: string;
@@ -23,7 +25,7 @@ type ScriptOk = {
 };
 
 const CACHE_MS = 60_000;
-let cache: { at: number; snapshot: RoyaltySnapshot } | null = null;
+let cache: { at: number; year: string; snapshot: RoyaltySnapshot } | null = null;
 
 export function royaltyReportConfigured(): boolean {
   return Boolean(
@@ -87,9 +89,10 @@ function issueFromSheet(row: Record<string, unknown>): RoyaltyIssue | null {
   };
 }
 
-export async function loadRoyaltySnapshot(fresh = false): Promise<RoyaltySnapshot> {
-  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.snapshot;
-  const data = await callScript("snapshot", {});
+export async function loadRoyaltySnapshot(fresh = false, year?: string): Promise<RoyaltySnapshot> {
+  const key = year || "";
+  if (!fresh && cache && cache.year === key && Date.now() - cache.at < CACHE_MS) return cache.snapshot;
+  const data = await callScript("snapshot", { year: year || "" });
   const contracts = applyGroupExtraRoyalty(
     (data.contracts || [])
       .map(contractFromSheet)
@@ -104,8 +107,10 @@ export async function loadRoyaltySnapshot(fresh = false): Promise<RoyaltySnapsho
       .map(issueFromSheet)
       .filter((row): row is RoyaltyIssue => Boolean(row)),
     syncedAt: data.syncedAt || null,
+    year: data.year || year || "",
+    reminder: data.reminder || "",
   };
-  cache = { at: Date.now(), snapshot };
+  cache = { at: Date.now(), year: key, snapshot };
   return snapshot;
 }
 
@@ -149,9 +154,22 @@ export async function submitRoyaltyReport(input: {
   format: string;
   publisherId: string;
   asAdmin: boolean;
+  year?: string;
   fields: Record<string, string | number | null>;
 }): Promise<string> {
   const data = await callScript("submitReport", input);
   bustRoyaltyReportCache();
   return data.submittedAt || "";
+}
+
+export async function approveRoyaltyRows(year: string, sourceRows: string[]): Promise<number> {
+  const data = await callScript("approve", { year, sourceRows });
+  bustRoyaltyReportCache();
+  return Number((data as { approved?: number }).approved || 0);
+}
+
+export async function openRoyaltyYear(year: string): Promise<number> {
+  const data = await callScript("openYear", { year });
+  bustRoyaltyReportCache();
+  return Number((data as { added?: number }).added || 0);
 }

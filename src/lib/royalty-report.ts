@@ -33,6 +33,8 @@ export type RoyaltyReportRow = {
   remainingAdvance: number | null;
   /** Sheet value. Display uses groupExtraRoyalty for the shared pool. */
   sheetExtraRoyalty: number | null;
+  year: string;
+  sourceTab: string;
   webStatus: string;
   webSubmittedAt: string;
   notes: string;
@@ -42,6 +44,7 @@ export type RoyaltyReportRow = {
   /** First row of the group has a blank remaining advance. */
   groupBalanceMissing: boolean;
   advanceWarning: boolean;
+  flags?: string[];
 };
 
 export type RoyaltyPublisherAccount = {
@@ -71,6 +74,8 @@ export type RoyaltySnapshot = {
   contracts: RoyaltyReportRow[];
   issues: RoyaltyIssue[];
   syncedAt: string | null;
+  year: string;
+  reminder: string;
 };
 
 const ADVANCE_WARNING = "선인세 관계 확인필요";
@@ -203,7 +208,9 @@ export function contractFromSheet(row: Record<string, unknown>): RoyaltyReportRo
     royaltyAmount: parseSheetNumber(row["발생인세(KRW)"]),
     remainingAdvance: parseSheetNumber(row["잔여선인세(KRW)"]),
     sheetExtraRoyalty: parseSheetNumber(row["추가인세(KRW)"]),
-    webStatus: cell(row, "웹입력상태"),
+    year: cell(row, "year"),
+    sourceTab: cell(row, "source_tab"),
+    webStatus: cell(row, "상태") || cell(row, "웹입력상태"),
     webSubmittedAt: cell(row, "웹입력일시"),
     notes,
     sourceRow: cell(row, "source_row"),
@@ -262,6 +269,40 @@ export function filterRoyaltyRows(
   const id = (publisherId || "").trim();
   if (role !== "publisher" || !id) return [];
   return rows.filter((row) => row.publisherId === id);
+}
+
+export function rowFlags(row: RoyaltyReportRow): string[] {
+  const flags: string[] = [];
+  const stock = formulaCurrentStock(row);
+  if (stock != null && stock < 0) flags.push("재고 음수");
+  if (row.salesQty != null && row.printed != null && row.salesQty > row.printed) {
+    flags.push("판매부수 > 인쇄부수");
+  }
+  if (!row.royaltyRate && row.sourceTab === "rights") flags.push("인세율 없음");
+  if (!row.webStatus || row.webStatus === "미입력") flags.push("미입력");
+  return flags;
+}
+
+export type RoyaltyProgress = {
+  key: string;
+  total: number;
+  missing: number;
+  submitted: number;
+  approved: number;
+};
+
+export function progressBy(rows: RoyaltyReportRow[], pick: (row: RoyaltyReportRow) => string): RoyaltyProgress[] {
+  const map = new Map<string, RoyaltyProgress>();
+  for (const row of rows) {
+    const key = pick(row) || "—";
+    const item = map.get(key) || { key, total: 0, missing: 0, submitted: 0, approved: 0 };
+    item.total += 1;
+    if (row.webStatus === "승인") item.approved += 1;
+    else if (row.webStatus === "입력완료") item.submitted += 1;
+    else item.missing += 1;
+    map.set(key, item);
+  }
+  return Array.from(map.values()).sort((a, b) => b.missing - a.missing || a.key.localeCompare(b.key));
 }
 
 export function searchRoyaltyRows(rows: RoyaltyReportRow[], query: string): RoyaltyReportRow[] {

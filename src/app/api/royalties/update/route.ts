@@ -55,8 +55,10 @@ export async function POST(req: Request) {
     sourceRow?: string;
     contractId?: string;
     format?: string;
+    year?: string;
     fields?: Record<string, unknown>;
   } | null;
+  const year = String(body?.year || new Date().getFullYear());
   const sourceRow = String(body?.sourceRow || "").trim();
   const contractId = String(body?.contractId || "").trim();
   const format = String(body?.format || "").trim();
@@ -72,7 +74,7 @@ export async function POST(req: Request) {
   }
 
   const publisherId = session.user.org ?? "";
-  const snapshot = await loadRoyaltySnapshot(true);
+  const snapshot = await loadRoyaltySnapshot(true, year);
   const visible = filterRoyaltyRows(snapshot.contracts, role, publisherId);
   const row = visible.find(
     (item) =>
@@ -94,6 +96,7 @@ export async function POST(req: Request) {
       format: row.format,
       publisherId: row.publisherId,
       asAdmin: role === "admin",
+      year,
       fields,
     });
     return NextResponse.json({ ok: true, submittedAt });

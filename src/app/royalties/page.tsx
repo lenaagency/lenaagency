@@ -25,6 +25,10 @@ type ApiResponse = {
   canEdit?: boolean;
   user: { email: string; name?: string | null; role: string; org: string };
   count: number;
+  year?: string;
+  reminder?: string;
+  publishersProgress?: { key: string; total: number; missing: number; submitted: number; approved: number }[];
+  rightsholdersProgress?: { key: string; total: number; missing: number; submitted: number; approved: number }[];
 };
 
 function money(value: number | null): string {
@@ -38,6 +42,8 @@ export default function RoyaltiesPage() {
   const [data, setData] = useState<ApiResponse | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [tab, setTab] = useState<Tab>("contracts");
   const [saving, setSaving] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -54,7 +60,7 @@ export default function RoyaltiesPage() {
 
   async function load() {
     setError("");
-    const res = await fetch("/api/royalties?fresh=1", { cache: "no-store" });
+    const res = await fetch(`/api/royalties?fresh=1&year=${encodeURIComponent(year)}`, { cache: "no-store" });
     const body = (await res.json()) as ApiResponse;
     if (!res.ok && !body.contracts) {
       setError(body.error || t("Could not load royalties.", "인세 목록을 불러오지 못했습니다."));
@@ -67,7 +73,7 @@ export default function RoyaltiesPage() {
   useEffect(() => {
     load().catch(() => setError(t("Could not load royalties.", "인세 목록을 불러오지 못했습니다.")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [year]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -129,6 +135,7 @@ export default function RoyaltiesPage() {
           sourceRow: row.sourceRow,
           contractId: row.contractId,
           format: row.format,
+          year,
           fields,
         }),
       });
@@ -240,6 +247,31 @@ export default function RoyaltiesPage() {
               </p>
             ) : null}
             <div className="royalty-toolbar">
+              <label>
+                {t("Year", "연도")}{" "}
+                <input
+                  className="royalty-search"
+                  style={{ width: 90, minWidth: 90 }}
+                  value={year}
+                  onChange={(e) => setYear(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                />
+              </label>
+              {role === "admin" ? (
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  onClick={async () => {
+                    await fetch("/api/royalties/open-year", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ year }),
+                    });
+                    await load();
+                  }}
+                >
+                  {t("Open year rows", "올해 행 만들기")}
+                </button>
+              ) : null}
               <input
                 className="royalty-search"
                 value={query}
@@ -249,11 +281,64 @@ export default function RoyaltiesPage() {
               />
               <a
                 className="btn btn-secondary"
-                href={`/api/royalties/export?q=${encodeURIComponent(query)}`}
+                href={`/api/royalties/export?year=${encodeURIComponent(year)}&q=${encodeURIComponent(query)}`}
               >
                 {t("Download Excel", "엑셀 다운로드")}
               </a>
             </div>
+            {role === "admin" && data?.reminder ? (
+              <p className="royalty-banner">{data.reminder}</p>
+            ) : null}
+            {role === "admin" ? (
+              <div className="royalty-totals">
+                {(data?.publishersProgress || []).slice(0, 8).map((item) => (
+                  <div className="royalty-total-chip" key={item.key}>
+                    <span>{item.key}</span>
+                    <strong>
+                      {item.approved}/{item.total}
+                    </strong>
+                    <span>
+                      {t("missing", "미입력")} {item.missing}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {role === "admin" ? (
+              <div className="royalty-toolbar">
+                {(data?.rightsholdersProgress || []).map((item) => (
+                  <a
+                    key={item.key}
+                    className="btn btn-secondary"
+                    href={`/api/royalties/export?year=${encodeURIComponent(year)}&rightsholder=${encodeURIComponent(item.key)}`}
+                  >
+                    {item.key} {item.approved}
+                  </a>
+                ))}
+                <a className="btn btn-primary" href={`/api/royalties/export?year=${encodeURIComponent(year)}&zip=1`}>
+                  {t("All rightsholders zip", "저작권사별 전체 zip")}
+                </a>
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  onClick={async () => {
+                    const sourceRows = filtered
+                      .filter((row) => picked[row.sourceRow] && row.webStatus === "입력완료")
+                      .map((row) => row.sourceRow);
+                    if (!sourceRows.length) return;
+                    await fetch("/api/royalties/approve", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ year, sourceRows }),
+                    });
+                    setPicked({});
+                    await load();
+                  }}
+                >
+                  {t("Approve selected", "선택 승인")}
+                </button>
+              </div>
+            ) : null}
             <p className="royalty-muted">
               {filtered.length} / {data?.count ?? 0}
             </p>
@@ -280,7 +365,19 @@ export default function RoyaltiesPage() {
                     return (
                       <Fragment key={key}>
                         <tr>
-                          <td>{row.contractDate || "—"}</td>
+                          <td>
+                            {role === "admin" && row.webStatus === "입력완료" ? (
+                              <input
+                                type="checkbox"
+                                checked={Boolean(picked[row.sourceRow])}
+                                onChange={(e) =>
+                                  setPicked((prev) => ({ ...prev, [row.sourceRow]: e.target.checked }))
+                                }
+                                aria-label={t("Select for approval", "승인 선택")}
+                              />
+                            ) : null}{" "}
+                            {row.contractDate || "—"}
+                          </td>
                           <td>
                             {row.title}
                             <div className="royalty-muted">{row.format}</div>
@@ -303,9 +400,14 @@ export default function RoyaltiesPage() {
                             ) : null}
                           </td>
                           <td>
-                            {row.webStatus === "입력완료"
-                              ? t("Complete", "완료")
-                              : t("Incomplete", "미완료")}
+                            {row.webStatus === "승인"
+                              ? t("Approved", "승인")
+                              : row.webStatus === "입력완료"
+                                ? t("Complete", "입력완료")
+                                : t("Not entered", "미입력")}
+                            {row.flags?.length ? (
+                              <div className="royalty-muted">{row.flags.join(", ")}</div>
+                            ) : null}
                           </td>
                         </tr>
                         {open ? (
