@@ -17,7 +17,8 @@
  */
 
 var SHEET_NAME = "신청자";
-var SCRIPT_SECRET = "lena-newsletter-subscribe-secret";
+// Leave empty in git. Set this in the deployed Apps Script to match Vercel NEWSLETTER_SHEETS_WRITE_SECRET.
+var SCRIPT_SECRET = "";
 var TZ = "Asia/Seoul";
 
 var EN_SPREADSHEET_ID = "1uVK1V8hhkhYHIgmW8kNxSMGlGPXA-_NFLPaHMd7OaWE";

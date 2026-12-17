@@ -15,12 +15,9 @@
 3. `SCRIPT_SECRET` 을 `.env` 의 `GOOGLE_CONTRACTS_WRITE_SECRET` 과 동일하게  
 4. **배포 → 새 배포 → 웹 앱**  
    - 실행: 나 / 액세스: **모든 사용자**
-5. URL을 환경변수에:
-
-```env
-GOOGLE_CONTRACTS_WRITE_URL=https://script.google.com/macros/s/XXXX/exec
-GOOGLE_CONTRACTS_WRITE_SECRET=lena-royalty-write-secret
-```
+5. URL과 비밀 값은 Vercel 환경변수에만 넣습니다. 저장소에는 값을 적지 않습니다.
+   - `GOOGLE_CONTRACTS_WRITE_URL` — 웹 앱 URL
+   - `GOOGLE_CONTRACTS_WRITE_SECRET` — Apps Script의 `SCRIPT_SECRET` 과 같은 값
 
 저장 시 반영 컬럼: Z~AI (전년도 재고, 2025 인쇄·증정파기·판매, 누적, 재고, 로열티, 선인세 잔여, 초과 로열티, 비고)
 

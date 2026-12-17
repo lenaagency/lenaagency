@@ -18,7 +18,8 @@
  */
 
 var TO_EMAIL = "lena.lenaagency@gmail.com";
-var SCRIPT_SECRET = "lena-contact-secret-change-me";
+// Leave empty in git. Set this in the deployed Apps Script to match Vercel CONTACT_APPS_SCRIPT_SECRET.
+var SCRIPT_SECRET = "";
 
 function doPost(e) {
   try {

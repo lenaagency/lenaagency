@@ -11,7 +11,8 @@
  */
 
 var SHEET_NAME = "rights";
-var SCRIPT_SECRET = "lena-royalty-write-secret";
+// Leave empty in git. Set this in the deployed Apps Script to match Vercel GOOGLE_CONTRACTS_WRITE_SECRET.
+var SCRIPT_SECRET = "";
 
 var DEFAULT_COLUMNS = {
   contractDate: "C",
