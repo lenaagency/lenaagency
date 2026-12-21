@@ -1,3 +1,4 @@
+import { revalidateTag, unstable_cache } from "next/cache";
 import {
   applyGroupExtraRoyalty,
   contractFromSheet,
@@ -24,8 +25,18 @@ type ScriptOk = {
   submittedAt?: string;
 };
 
-const CACHE_MS = 60_000;
-let cache: { at: number; year: string; snapshot: RoyaltySnapshot } | null = null;
+type PublisherCredential = {
+  loginId: string;
+  publisherId: string;
+  name: string;
+  active: string;
+  passwordHash: string;
+};
+
+const SNAPSHOT_TAG = "royalty-snapshot";
+const CREDENTIAL_TAG = "royalty-credentials";
+const SNAPSHOT_REVALIDATE_SEC = 120;
+const CREDENTIAL_REVALIDATE_SEC = 300;
 
 export function royaltyReportConfigured(): boolean {
   return Boolean(
@@ -34,8 +45,22 @@ export function royaltyReportConfigured(): boolean {
   );
 }
 
+function expireTag(tag: string): void {
+  try {
+    revalidateTag(tag, { expire: 0 });
+  } catch {
+    // A cache miss on the next read is enough if tag expiry is unavailable.
+  }
+}
+
+/** Drop cached snapshots so the next read sees submits, approvals, and new year rows. */
 export function bustRoyaltyReportCache(): void {
-  cache = null;
+  expireTag(SNAPSHOT_TAG);
+}
+
+/** Drop cached login records after an account is issued or a password changes. */
+export function bustRoyaltyCredentialCache(): void {
+  expireTag(CREDENTIAL_TAG);
 }
 
 async function callScript(action: string, body: Record<string, unknown>): Promise<ScriptOk> {
@@ -89,16 +114,14 @@ function issueFromSheet(row: Record<string, unknown>): RoyaltyIssue | null {
   };
 }
 
-export async function loadRoyaltySnapshot(fresh = false, year?: string): Promise<RoyaltySnapshot> {
-  const key = year || "";
-  if (!fresh && cache && cache.year === key && Date.now() - cache.at < CACHE_MS) return cache.snapshot;
-  const data = await callScript("snapshot", { year: year || "" });
+async function fetchRoyaltySnapshot(year: string): Promise<RoyaltySnapshot> {
+  const data = await callScript("snapshot", { year });
   const contracts = applyGroupExtraRoyalty(
     (data.contracts || [])
       .map(contractFromSheet)
       .filter((row): row is RoyaltyReportRow => Boolean(row))
   );
-  const snapshot: RoyaltySnapshot = {
+  return {
     publishers: (data.publishers || [])
       .map(publisherFromSheet)
       .filter((row): row is RoyaltyPublisherAccount => Boolean(row)),
@@ -107,20 +130,32 @@ export async function loadRoyaltySnapshot(fresh = false, year?: string): Promise
       .map(issueFromSheet)
       .filter((row): row is RoyaltyIssue => Boolean(row)),
     syncedAt: data.syncedAt || null,
-    year: data.year || year || "",
+    year: data.year || year,
     reminder: data.reminder || "",
   };
-  cache = { at: Date.now(), year: key, snapshot };
-  return snapshot;
 }
 
-export async function publisherCredential(loginId: string): Promise<{
-  loginId: string;
-  publisherId: string;
-  name: string;
-  active: string;
-  passwordHash: string;
-} | null> {
+/**
+ * Shared server cache of the full snapshot.
+ * Callers must still filter by the signed-in publisher before responding.
+ */
+const readCachedSnapshot = unstable_cache(
+  async (year: string) => fetchRoyaltySnapshot(year),
+  ["royalty-snapshot-v2"],
+  { revalidate: SNAPSHOT_REVALIDATE_SEC, tags: [SNAPSHOT_TAG] }
+);
+
+export async function loadRoyaltySnapshot(fresh = false, year?: string): Promise<RoyaltySnapshot> {
+  const key = year || String(new Date().getFullYear());
+  if (fresh) {
+    const snapshot = await fetchRoyaltySnapshot(key);
+    bustRoyaltyReportCache();
+    return snapshot;
+  }
+  return readCachedSnapshot(key);
+}
+
+async function fetchPublisherCredential(loginId: string): Promise<PublisherCredential | null> {
   let data: ScriptOk;
   try {
     data = await callScript("credential", { loginId });
@@ -138,6 +173,18 @@ export async function publisherCredential(loginId: string): Promise<{
   };
 }
 
+const readCachedCredential = unstable_cache(
+  async (loginId: string) => fetchPublisherCredential(loginId),
+  ["royalty-credential-v2"],
+  { revalidate: CREDENTIAL_REVALIDATE_SEC, tags: [CREDENTIAL_TAG] }
+);
+
+export async function publisherCredential(loginId: string): Promise<PublisherCredential | null> {
+  const key = loginId.trim().toLowerCase();
+  if (!key) return null;
+  return readCachedCredential(key);
+}
+
 export async function setPublisherAccount(input: {
   publisherId: string;
   loginId: string;
@@ -146,6 +193,7 @@ export async function setPublisherAccount(input: {
 }): Promise<void> {
   await callScript("setAccount", input);
   bustRoyaltyReportCache();
+  bustRoyaltyCredentialCache();
 }
 
 export async function submitRoyaltyReport(input: {

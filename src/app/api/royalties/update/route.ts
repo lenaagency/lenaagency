@@ -74,7 +74,7 @@ export async function POST(req: Request) {
   }
 
   const publisherId = session.user.org ?? "";
-  const snapshot = await loadRoyaltySnapshot(true, year);
+  const snapshot = await loadRoyaltySnapshot(false, year);
   const visible = filterRoyaltyRows(snapshot.contracts, role, publisherId);
   const row = visible.find(
     (item) =>

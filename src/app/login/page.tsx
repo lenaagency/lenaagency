@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, Suspense, useEffect, useState } from "react";
-import { signIn, useSession } from "next-auth/react";
+import { getSession, signIn, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/LocaleLink";
 import { useLang } from "@/context/LangContext";
@@ -25,7 +25,7 @@ function LoginForm() {
     const next =
       role === "admin" ? home : localizeHref(callbackUrl, lang);
     router.replace(next);
-  }, [status, role, callbackUrl, router]);
+  }, [status, role, callbackUrl, router, lang]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,6 +53,11 @@ function LoginForm() {
         setLoading(false);
         return;
       }
+      const nextSession = await getSession();
+      const nextRole = (nextSession?.user as { role?: string } | undefined)?.role;
+      const home = localizeHref("/", lang);
+      const next = nextRole === "admin" ? home : localizeHref(callbackUrl, lang);
+      router.replace(next);
       router.refresh();
     } catch {
       setError(t("Something went wrong. Please try again.", "오류가 발생했습니다. 다시 시도해 주세요."));
