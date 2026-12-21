@@ -1,3 +1,9 @@
+import {
+  applyAutoCalculations,
+  baselinePrevCumulative,
+} from "@/lib/royalty-calc";
+import type { RoyaltyEditableFields } from "@/lib/royalty-types";
+
 /** One contracts-tab row from LENA 인세보고. */
 export type RoyaltyReportRow = {
   contractId: string;
@@ -323,4 +329,98 @@ export function searchRoyaltyRows(rows: RoyaltyReportRow[], query: string): Roya
       .toLowerCase();
     return hay.includes(q);
   });
+}
+
+export type EditionKind = "single" | "set";
+
+/** Title or format marks a box set. Everything else is a single title. */
+const SET_EDITION = /box\s*set|boxed\s*set|boxset|gift\s*set|세트|셋트|전집/i;
+
+export function editionKind(row: { title?: string; format?: string }): EditionKind {
+  const hay = `${row.title || ""} ${row.format || ""}`;
+  return SET_EDITION.test(hay) ? "set" : "single";
+}
+
+export type ReportStatusKind = "missing" | "submitted" | "approved";
+
+export function reportStatusKind(status: string | null | undefined): ReportStatusKind {
+  if (status === "승인") return "approved";
+  if (status === "입력완료") return "submitted";
+  return "missing";
+}
+
+export type LiveSettlement = {
+  prevStock: number | null;
+  printed: number | null;
+  destroyed: number | null;
+  salesQty: number | null;
+  totalSold: number | null;
+  stock: number | null;
+  royaltyAmount: number | null;
+  /** Master AG: remaining advance before this report. */
+  remainingAdvance: number | null;
+  /** max(0, AG − this year's royalty). */
+  settledRemaining: number | null;
+  /** max(0, this year's royalty − AG). */
+  extraRoyalty: number | null;
+};
+
+function draftNumber(draft: Record<string, string>, key: string): number | null {
+  const text = (draft[key] ?? "").trim().replace(/,/g, "");
+  if (!text) return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Recalculate stock, royalty, remaining advance, and extra royalty
+ * from the figures currently typed in the report form.
+ * Cumulative baseline stays locked to the row loaded from the sheet.
+ */
+export function liveSettlement(
+  row: Pick<
+    RoyaltyReportRow,
+    | "title"
+    | "format"
+    | "royaltyRate"
+    | "listPrice"
+    | "netReceipts"
+    | "prevStock"
+    | "printed"
+    | "destroyed"
+    | "salesQty"
+    | "totalSold"
+    | "remainingAdvance"
+  >,
+  draft: Record<string, string>
+): LiveSettlement {
+  const fields: RoyaltyEditableFields = {
+    title: `${row.title} ${row.format}`,
+    royaltyRate: (draft.royaltyRate || row.royaltyRate || "").trim(),
+    retailPrice: draftNumber(draft, "listPrice") ?? row.listPrice,
+    ebookNetReceipts: draftNumber(draft, "netReceipts") ?? row.netReceipts,
+    prevStock: draftNumber(draft, "prevStock") ?? row.prevStock,
+    printed2025: draftNumber(draft, "printed"),
+    destroyed2025: draftNumber(draft, "destroyed"),
+    salesQty: draftNumber(draft, "salesQty"),
+    prevCumulativeBase: baselinePrevCumulative(row.totalSold, row.salesQty),
+    remainingAdvance: draftNumber(draft, "remainingAdvance") ?? row.remainingAdvance,
+  };
+  const calc = applyAutoCalculations(fields);
+  const remaining = fields.remainingAdvance ?? null;
+  const royalty = calc.royaltyAmount ?? null;
+  return {
+    prevStock: fields.prevStock ?? null,
+    printed: fields.printed2025 ?? null,
+    destroyed: fields.destroyed2025 ?? null,
+    salesQty: fields.salesQty ?? null,
+    totalSold: calc.totalSold ?? null,
+    stock: calc.currentStock ?? null,
+    royaltyAmount: royalty,
+    remainingAdvance: remaining,
+    settledRemaining:
+      remaining == null ? null : royalty == null ? remaining : Math.max(0, remaining - royalty),
+    extraRoyalty:
+      remaining == null || royalty == null ? null : Math.max(0, royalty - remaining),
+  };
 }

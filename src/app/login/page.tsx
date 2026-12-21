@@ -1,19 +1,30 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
-import { signIn, useSession } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import { getSession, signIn, useSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 import Link from "@/components/LocaleLink";
 import { useLang } from "@/context/LangContext";
 import { localizeHref } from "@/lib/locale-path";
 
 function LoginForm() {
   const { t, lang } = useLang();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, status } = useSession();
-  const callbackUrl = searchParams.get("callbackUrl") || "/royalties";
+  const callbackUrl = searchParams.get("callbackUrl");
   const role = (session?.user as { role?: string } | undefined)?.role;
+
+  const destination = useCallback(
+    (nextRole: string | undefined): string => {
+      const requested =
+        callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
+          ? callbackUrl
+          : "";
+      const fallback = nextRole === "admin" ? "/" : "/royalties";
+      return localizeHref(requested || fallback, lang);
+    },
+    [callbackUrl, lang]
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -21,11 +32,8 @@ function LoginForm() {
 
   useEffect(() => {
     if (status !== "authenticated") return;
-    const home = localizeHref("/", lang);
-    const next =
-      role === "admin" ? home : localizeHref(callbackUrl, lang);
-    router.replace(next);
-  }, [status, role, callbackUrl, router]);
+    window.location.assign(destination(role));
+  }, [status, role, callbackUrl, lang, destination]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,7 +49,7 @@ function LoginForm() {
         email: email.trim(),
         password,
         redirect: false,
-        callbackUrl,
+        callbackUrl: callbackUrl || "/royalties",
       });
       if (res?.error) {
         setError(
@@ -53,7 +61,9 @@ function LoginForm() {
         setLoading(false);
         return;
       }
-      router.refresh();
+      const nextSession = await getSession();
+      const nextRole = (nextSession?.user as { role?: string } | undefined)?.role;
+      window.location.assign(destination(nextRole));
     } catch {
       setError(t("Something went wrong. Please try again.", "오류가 발생했습니다. 다시 시도해 주세요."));
       setLoading(false);
