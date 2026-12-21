@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { getSession, signIn, useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/LocaleLink";
@@ -14,13 +14,17 @@ function LoginForm() {
   const callbackUrl = searchParams.get("callbackUrl");
   const role = (session?.user as { role?: string } | undefined)?.role;
 
-  function destination(nextRole: string | undefined): string {
-    const requested = callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
-      ? callbackUrl
-      : "";
-    const fallback = nextRole === "admin" ? "/" : "/royalties";
-    return localizeHref(requested || fallback, lang);
-  }
+  const destination = useCallback(
+    (nextRole: string | undefined): string => {
+      const requested =
+        callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
+          ? callbackUrl
+          : "";
+      const fallback = nextRole === "admin" ? "/" : "/royalties";
+      return localizeHref(requested || fallback, lang);
+    },
+    [callbackUrl, lang]
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
