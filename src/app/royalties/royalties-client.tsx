@@ -165,13 +165,13 @@ function PublisherReport({
   saveRow,
   saving,
   load,
-  readOnly,
   loading,
   notice,
   adminMode,
   embedded,
   picked,
   onPick,
+  headerName,
 }: {
   t: (en: string, ko: string) => string;
   data: ApiResponse | null;
@@ -188,16 +188,17 @@ function PublisherReport({
   saveRow: (row: RoyaltyReportRow) => void;
   saving: string;
   load: (fresh?: boolean) => Promise<void>;
-  readOnly?: boolean;
   loading?: boolean;
   notice?: string;
   adminMode?: boolean;
   embedded?: boolean;
   picked?: Record<string, boolean>;
   onPick?: (sourceRow: string, checked: boolean) => void;
+  headerName?: string;
 }) {
   const { lang } = useLang();
-  const canEdit = !readOnly;
+  const canEdit = true;
+  const shownName = headerName || data?.user.name || data?.user.email || "—";
   const editingRow = filtered.find((row) => royaltyRowKey(row) === editing);
   const counts = useMemo(() => {
     let missing = 0;
@@ -228,8 +229,8 @@ function PublisherReport({
           </div>
           <div className="royalty-user-bar">
             <div className="royalty-user-meta">
-              <strong>{data?.user.name || data?.user.email}</strong>
-              <span>{t(`Publisher · ${data?.user.name || "—"}`, `출판사 · ${data?.user.name || "—"}`)}</span>
+              <strong>{shownName}</strong>
+              <span>{t(`Publisher · ${shownName}`, `출판사 · ${shownName}`)}</span>
             </div>
             <button type="button" className="btn btn-ghost" onClick={() => signOut({ callbackUrl: "/" })}>
               {t("Sign out", "로그아웃")}
@@ -442,11 +443,6 @@ function PublisherReport({
               <span className={`royalty-status-badge is-${reportStatusKind(editingRow.webStatus)}`}>
                 {statusText(editingRow.webStatus, t)}
               </span>
-              {!canEdit ? (
-                <span className="royalty-muted">
-                  {t("View only", "조회만 가능")}
-                </span>
-              ) : null}
             </div>
 
             {editingWatch ? (
@@ -715,7 +711,7 @@ export default function RoyaltiesClient({
     const live = liveSettlement(row, draft);
     const blank = ["printed", "destroyed", "salesQty"].some((field) => !(draft[field] || "").trim());
     if (blank) {
-      setError(t("Enter print, giveaway/destroyed, and sales. Use 0 if none.", "인쇄·증정/파기·판매부수를 입력해 주세요. 없으면 0입니다."));
+      setError(t("Enter print, giveaway/destroyed, and sales.", "인쇄·증정/파기·판매부수를 입력해 주세요."));
       setSaving("");
       return;
     }
@@ -810,6 +806,9 @@ export default function RoyaltiesClient({
     await load(true);
   }
 
+  const previewPublisher = (data?.publishers || []).find(
+    (item) => item.publisherId === previewPublisherId
+  );
   const previewRows = previewPublisherId
     ? filtered.filter((row) => row.publisherId === previewPublisherId)
     : filtered;
@@ -832,58 +831,42 @@ export default function RoyaltiesClient({
     </label>
   );
 
+  const publisherScreen = (rows: RoyaltyReportRow[], name?: string) => (
+    <PublisherReport
+      loading={loading}
+      t={t}
+      data={data}
+      error={error}
+      query={query}
+      setQuery={setQuery}
+      filtered={rows}
+      year={year}
+      editing={editing}
+      draft={draft}
+      setDraft={setDraft}
+      openEditor={openEditor}
+      closeEditor={closeEditor}
+      saveRow={saveRow}
+      saving={saving}
+      load={load}
+      notice={notice}
+      headerName={name}
+    />
+  );
+
   if (role === "admin" && previewPublisherId) {
     return (
       <>
         <div className="container" style={{ paddingTop: 24 }}>
           <div className="royalty-toolbar">{previewPicker}</div>
         </div>
-        <PublisherReport
-          t={t}
-          data={data}
-          error={error}
-          query={query}
-          setQuery={setQuery}
-          filtered={previewRows}
-          year={year}
-          editing={editing}
-          draft={draft}
-          setDraft={setDraft}
-          openEditor={openEditor}
-          closeEditor={closeEditor}
-          saveRow={saveRow}
-          saving={saving}
-          load={load}
-          readOnly
-          loading={loading}
-          notice={notice}
-        />
+        {publisherScreen(previewRows, previewPublisher?.name || previewPublisherId)}
       </>
     );
   }
 
   if (role !== "admin") {
-    return (
-      <PublisherReport
-        loading={loading}
-        t={t}
-        data={data}
-        error={error}
-        query={query}
-        setQuery={setQuery}
-        filtered={filtered}
-        year={year}
-        editing={editing}
-        draft={draft}
-        setDraft={setDraft}
-        openEditor={openEditor}
-        closeEditor={closeEditor}
-        saveRow={saveRow}
-        saving={saving}
-        load={load}
-        notice={notice}
-      />
-    );
+    return publisherScreen(filtered, data?.user.name || session?.user?.name || undefined);
   }
 
   return (
