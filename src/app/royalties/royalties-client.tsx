@@ -29,9 +29,6 @@ export type ApiResponse = {
   user: { email: string; name?: string | null; role: string; org: string };
   count: number;
   year?: string;
-  reminder?: string;
-  publishersProgress?: { key: string; total: number; missing: number; submitted: number; approved: number }[];
-  rightsholdersProgress?: { key: string; total: number; missing: number; submitted: number; approved: number }[];
 };
 
 function money(value: number | null): string {
@@ -57,6 +54,10 @@ function statusText(
 function copies(value: number | null): string {
   if (value == null) return "—";
   return value.toLocaleString("ko-KR");
+}
+
+function royaltyRowKey(row: RoyaltyReportRow): string {
+  return [row.sourceTab, row.sourceRow, row.contractId, row.format].filter(Boolean).join(":") || `${row.contractId}-${row.format}`;
 }
 
 function PublisherReport({
@@ -109,9 +110,7 @@ function PublisherReport({
   const { lang } = useLang();
   const canEdit = !readOnly;
   const [kind, setKind] = useState<"all" | "single" | "set">("all");
-  const editingRow = filtered.find(
-    (row) => (row.sourceRow || `${row.contractId}-${row.format}`) === editing
-  );
+  const editingRow = filtered.find((row) => royaltyRowKey(row) === editing);
   const counts = useMemo(() => {
     let single = 0;
     let set = 0;
@@ -242,7 +241,11 @@ function PublisherReport({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("Search title or rights holder…", "도서명, 저작권사 검색…")}
+            placeholder={
+              adminMode
+                ? t("Search title, publisher, or rights holder…", "도서명, 출판사, 저작권사 검색…")
+                : t("Search title or rights holder…", "도서명, 저작권사 검색…")
+            }
             aria-label={t("Search", "검색")}
           />
           <button type="button" className="btn btn-secondary" onClick={() => load(true)}>
@@ -321,7 +324,7 @@ function PublisherReport({
                   const status = reportStatusKind(row.webStatus);
                   return (
                     <tr
-                      key={row.sourceRow || row.contractId}
+                      key={royaltyRowKey(row)}
                       className="royalty-row-click"
                       onClick={() => openEditor(row)}
                     >
@@ -675,7 +678,17 @@ export default function RoyaltiesClient({
     const rows = data?.contracts || [];
     if (!q) return rows;
     return rows.filter((row) =>
-      [row.contractId, row.publisherName, row.title, row.format, row.advanceGroupId, row.webStatus, row.notes, row.royaltyRate]
+      [
+        row.contractId,
+        row.publisherName,
+        row.rightsHolder,
+        row.title,
+        row.format,
+        row.advanceGroupId,
+        row.webStatus,
+        row.notes,
+        row.royaltyRate,
+      ]
         .join("\n")
         .toLowerCase()
         .includes(q)
@@ -685,7 +698,7 @@ export default function RoyaltiesClient({
   const warnings = (data?.contracts || []).filter((row) => row.advanceWarning);
 
   function openEditor(row: RoyaltyReportRow) {
-    const key = row.sourceRow || `${row.contractId}-${row.format}`;
+    const key = royaltyRowKey(row);
     const next: Record<string, string> = {};
     for (const field of REPORT_FIELDS) {
       const value = (row as unknown as Record<string, unknown>)[field.key];
@@ -698,7 +711,7 @@ export default function RoyaltiesClient({
   }
 
   async function saveRow(row: RoyaltyReportRow) {
-    const key = row.sourceRow || `${row.contractId}-${row.format}`;
+    const key = royaltyRowKey(row);
     setSaving(key);
     setError("");
     setNotice("");
@@ -975,35 +988,8 @@ export default function RoyaltiesClient({
                 </button>
               ) : null}
             </div>
-            {role === "admin" && data?.reminder ? (
-              <p className="royalty-banner">{data.reminder}</p>
-            ) : null}
-            {role === "admin" ? (
-              <div className="royalty-totals">
-                {(data?.publishersProgress || []).slice(0, 8).map((item) => (
-                  <div className="royalty-total-chip" key={item.key}>
-                    <span>{item.key}</span>
-                    <strong>
-                      {item.approved}/{item.total}
-                    </strong>
-                    <span>
-                      {t("missing", "미입력")} {item.missing}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
             {role === "admin" ? (
               <div className="royalty-toolbar">
-                {(data?.rightsholdersProgress || []).map((item) => (
-                  <a
-                    key={item.key}
-                    className="btn btn-secondary"
-                    href={`/api/royalties/export?year=${encodeURIComponent(year)}&rightsholder=${encodeURIComponent(item.key)}`}
-                  >
-                    {item.key} {item.approved}
-                  </a>
-                ))}
                 <a className="btn btn-primary" href={`/api/royalties/export?year=${encodeURIComponent(year)}&zip=1`}>
                   {t("All rightsholders zip", "저작권사별 전체 zip")}
                 </a>
