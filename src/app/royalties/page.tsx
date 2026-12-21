@@ -5,11 +5,13 @@ import { signOut, useSession } from "next-auth/react";
 import Link from "@/components/LocaleLink";
 import { useLang } from "@/context/LangContext";
 import { formatRoyaltyBreakdown } from "@/lib/royalty-calc";
-import type { RoyaltyEditableFields } from "@/lib/royalty-types";
 import {
   PUBLISHER_WRITE_KEYS,
   REPORT_FIELDS,
+  editionKind,
   formulaCurrentStock,
+  liveSettlement,
+  reportStatusKind,
   type RoyaltyIssue,
   type RoyaltyPublisherAccount,
   type RoyaltyReportRow,
@@ -39,43 +41,24 @@ function money(value: number | null): string {
   return value.toLocaleString("ko-KR");
 }
 
-function scriptKeyFor(fieldKey: string): string {
-  if (fieldKey === "publisherName") return "org";
-  if (fieldKey === "listPrice") return "retailPrice";
-  if (fieldKey === "netReceipts") return "ebookNetReceipts";
-  if (fieldKey === "printed") return "printed2025";
-  if (fieldKey === "destroyed") return "destroyed2025";
-  if (fieldKey === "stock") return "currentStock";
-  if (fieldKey === "groupExtraRoyalty") return "paymentDue";
-  return fieldKey;
-}
-
-const AUTO_KEYS = new Set(["stock", "royaltyAmount", "groupExtraRoyalty"]);
-
 function listTitle(row: RoyaltyReportRow): string {
   const match = row.title.match(/\[([^\]]+)\]\s*$/);
   return match ? match[1] : row.title;
 }
 
-function numDraft(draft: Record<string, string>, key: string): number | null {
-  const text = (draft[key] || "").trim().replace(/,/g, "");
-  if (!text) return null;
-  const n = Number(text);
-  return Number.isFinite(n) ? n : null;
+function statusText(
+  status: string | null | undefined,
+  t: (en: string, ko: string) => string
+): string {
+  const kind = reportStatusKind(status);
+  if (kind === "approved") return t("Approved", "승인");
+  if (kind === "submitted") return t("Submitted", "입력완료");
+  return t("Not entered", "미입력");
 }
 
-function draftAsCalc(draft: Record<string, string>, row: RoyaltyReportRow): RoyaltyEditableFields {
-  const sales = numDraft(draft, "salesQty");
-  const total = numDraft(draft, "totalSold");
-  return {
-    title: `${row.title} ${row.format}`,
-    royaltyRate: draft.royaltyRate || row.royaltyRate,
-    retailPrice: numDraft(draft, "listPrice"),
-    ebookNetReceipts: numDraft(draft, "netReceipts"),
-    salesQty: sales,
-    totalSold: total,
-    prevCumulativeBase: total == null || sales == null ? 0 : Math.max(0, total - sales),
-  };
+function copies(value: number | null): string {
+  if (value == null) return "—";
+  return value.toLocaleString("ko-KR");
 }
 
 function PublisherReport({
@@ -96,6 +79,7 @@ function PublisherReport({
   load,
   readOnly,
   loading,
+  notice,
 }: {
   t: (en: string, ko: string) => string;
   data: ApiResponse | null;
@@ -114,26 +98,67 @@ function PublisherReport({
   load: () => Promise<void>;
   readOnly?: boolean;
   loading?: boolean;
+  notice?: string;
 }) {
   const { lang } = useLang();
   const canEdit = !readOnly;
+  const [kind, setKind] = useState<"all" | "single" | "set">("all");
   const editingRow = filtered.find(
     (row) => (row.sourceRow || `${row.contractId}-${row.format}`) === editing
   );
-  const complete = filtered.filter(
-    (row) => row.webStatus === "입력완료" || row.webStatus === "승인"
-  ).length;
+  const counts = useMemo(() => {
+    let single = 0;
+    let set = 0;
+    let missing = 0;
+    let submitted = 0;
+    let approved = 0;
+    for (const row of filtered) {
+      if (editionKind(row) === "set") set += 1;
+      else single += 1;
+      const status = reportStatusKind(row.webStatus);
+      if (status === "approved") approved += 1;
+      else if (status === "submitted") submitted += 1;
+      else missing += 1;
+    }
+    return { single, set, missing, submitted, approved, total: filtered.length };
+  }, [filtered]);
+  const visible = filtered.filter((row) => kind === "all" || editionKind(row) === kind);
+  const live = editingRow ? liveSettlement(editingRow, draft) : null;
+  const breakdown =
+    editingRow && live
+      ? formatRoyaltyBreakdown(
+          {
+            title: `${editingRow.title} ${editingRow.format}`,
+            royaltyRate: draft.royaltyRate || editingRow.royaltyRate,
+            retailPrice: draft.listPrice
+              ? Number(String(draft.listPrice).replace(/,/g, ""))
+              : editingRow.listPrice,
+            ebookNetReceipts: draft.netReceipts
+              ? Number(String(draft.netReceipts).replace(/,/g, ""))
+              : editingRow.netReceipts,
+            salesQty: live.salesQty,
+            prevCumulativeBase:
+              editingRow.totalSold == null && editingRow.salesQty == null
+                ? 0
+                : Math.max(0, (editingRow.totalSold ?? 0) - (editingRow.salesQty ?? 0)),
+          },
+          lang === "ko" ? "ko" : "en"
+        )
+      : null;
+  const progress = counts.total
+    ? Math.round(((counts.submitted + counts.approved) / counts.total) * 100)
+    : 0;
 
   return (
     <section className="section">
       <div className="container">
         <div className="section-head royalty-head">
           <div>
-            <h2>{t("Royalty reports", "인세보고")}</h2>
+            <h2>{t(`${year} royalty report`, `${year}년 인세보고`)}</h2>
             <p>
               {t(
-                "View contracts and enter royalty report fields. Changes save to the contract list.",
-                "계약을 확인하고 인세보고 항목을 직접 입력하세요. 저장 시 계약목록에 반영됩니다."
+                "Single titles and box sets are listed separately. Open a row, enter print, giveaway/destroy, and sales, then submit once.",
+                "단권과 세트를 나눠 보여 드립니다. 행을 누른 뒤 인쇄·증정/파기·판매부수를 입력하고 한 번에 제출하세요."
               )}
             </p>
           </div>
@@ -148,16 +173,68 @@ function PublisherReport({
           </div>
         </div>
 
+        <div className="royalty-summary" aria-label={t("Report summary", "인세보고 요약")}>
+          <div className="royalty-summary-card">
+            <span>{t("All", "전체")}</span>
+            <strong>{counts.total}</strong>
+          </div>
+          <div className="royalty-summary-card">
+            <span>{t("Single", "단권")}</span>
+            <strong>{counts.single}</strong>
+          </div>
+          <div className="royalty-summary-card">
+            <span>{t("Box set", "세트")}</span>
+            <strong>{counts.set}</strong>
+          </div>
+          <div className="royalty-summary-card">
+            <span>{t("Not entered", "미입력")}</span>
+            <strong>{counts.missing}</strong>
+          </div>
+          <div className="royalty-summary-card">
+            <span>{t("Submitted", "입력완료")}</span>
+            <strong>{counts.submitted}</strong>
+          </div>
+          <div className="royalty-summary-card">
+            <span>{t("Approved", "승인")}</span>
+            <strong>{counts.approved}</strong>
+          </div>
+        </div>
+        <div className="royalty-progress" aria-hidden="true">
+          <span style={{ width: `${progress}%` }} />
+        </div>
+        <p className="royalty-progress-label">
+          {t(
+            `Submitted ${counts.submitted + counts.approved} of ${counts.total} · Approved ${counts.approved}`,
+            `입력 진행 ${counts.submitted + counts.approved} / ${counts.total} · 승인 ${counts.approved}`
+          )}
+        </p>
+
         <div className="royalty-toolbar">
+          <div className="royalty-filters" role="group" aria-label={t("Edition filter", "판형 필터")}>
+            {(
+              [
+                ["all", t("All", "전체")],
+                ["single", t("Single", "단권")],
+                ["set", t("Box set", "세트")],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={kind === id ? "btn btn-primary" : "btn btn-secondary"}
+                aria-pressed={kind === id}
+                onClick={() => setKind(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <input
             className="royalty-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t(
-              "Search title, publisher, rights holder, file no…",
-              "도서명, 출판사, 저작권사, 파일번호 검색…"
-            )}
+            placeholder={t("Search title or rights holder…", "도서명, 저작권사 검색…")}
             aria-label={t("Search", "검색")}
           />
           <button type="button" className="btn btn-secondary" onClick={() => load()}>
@@ -171,113 +248,110 @@ function PublisherReport({
           </a>
         </div>
 
+        {notice ? (
+          <p className="royalty-save-ok" role="status">
+            {notice}
+          </p>
+        ) : null}
+
         {loading && !data ? (
           <p className="royalty-muted">{t("Loading…", "불러오는 중…")}</p>
         ) : data?.source === "google_sheets" && !error ? (
           <p className="royalty-source-ok">
-            {t("Web edits write back to the sheet.", "웹 입력이 시트에 저장됩니다.")}
+            {t("Submitted figures are saved for LENA to review.", "제출한 수치는 레나가 확인할 수 있도록 저장됩니다.")}
           </p>
         ) : (
           <p className="royalty-banner">
             {error || t("No contract data loaded.", "계약 데이터가 없습니다.")}
           </p>
         )}
-
-        <div className="royalty-totals">
-          <div className="royalty-total-chip">
-            <span>{t("Contracts", "계약 수")}</span>
-            <strong>{filtered.length}</strong>
-          </div>
-          <div className="royalty-total-chip">
-            <span>{t("Complete", "완료")}</span>
-            <strong>{complete}</strong>
-          </div>
-          <div className="royalty-total-chip">
-            <span>{t("Incomplete", "미완료")}</span>
-            <strong>{filtered.length - complete}</strong>
-          </div>
-        </div>
+        {error && data?.source === "google_sheets" ? (
+          <p className="royalty-banner" role="alert">
+            {error}
+          </p>
+        ) : null}
 
         <div className="royalty-table-wrap">
-          <table className="royalty-table royalty-table-list">
+          <table className="royalty-table royalty-table-list royalty-table-publisher">
             <colgroup>
-              <col className="col-date" />
               <col className="col-title" />
-              <col className="col-publisher" />
-              <col className="col-holder" />
               <col className="col-rate" />
+              <col className="col-stock" />
               <col className="col-advance" />
-              <col className="col-currency" />
-              <col className="col-action" />
               <col className="col-status" />
+              <col className="col-action" />
             </colgroup>
             <thead>
               <tr>
-                <th>{t("Agreement date", "계약일")}</th>
                 <th>{t("Title", "도서")}</th>
-                <th>{t("Publisher", "출판사")}</th>
-                <th>{t("Rights holder", "저작권사")}</th>
                 <th>{t("Royalty rate", "인세율")}</th>
-                <th>{t("Advance", "선인세")}</th>
-                <th>{t("Currency", "통화")}</th>
+                <th>{t("Previous stock", "전년도 재고")}</th>
+                <th>{t("Advance left", "선인세 잔여")}</th>
+                <th>{t("Status", "제출 상태")}</th>
                 <th>{t("Enter report", "인세입력")}</th>
-                <th>{t("Status", "완료여부")}</th>
               </tr>
             </thead>
             <tbody>
-              {loading && filtered.length === 0 ? (
+              {loading && visible.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="royalty-empty">
+                  <td colSpan={6} className="royalty-empty">
                     {t("Loading…", "불러오는 중…")}
                   </td>
                 </tr>
-              ) : filtered.length === 0 ? (
+              ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="royalty-empty">
+                  <td colSpan={6} className="royalty-empty">
                     {t("No contracts found for your account.", "계정에 연결된 계약이 없습니다.")}
                   </td>
                 </tr>
               ) : (
-                filtered.map((row) => {
-                  const done = row.webStatus === "입력완료" || row.webStatus === "승인";
+                visible.map((row) => {
                   const main = listTitle(row);
+                  const edition = editionKind(row);
+                  const status = reportStatusKind(row.webStatus);
                   return (
-                    <tr key={row.sourceRow || row.contractId}>
-                      <td className="royalty-nowrap cell-date">{row.contractDate || "—"}</td>
+                    <tr
+                      key={row.sourceRow || row.contractId}
+                      className="royalty-row-click"
+                      onClick={() => openEditor(row)}
+                    >
                       <td className="cell-title">
                         <div className="royalty-title-cell">
+                          <span className={`royalty-kind-badge ${edition === "set" ? "is-set" : "is-single"}`}>
+                            {edition === "set" ? t("Box set", "세트") : t("Single", "단권")}
+                          </span>
                           <strong title={row.title}>{main}</strong>
                           {main !== row.title ? (
                             <span className="royalty-sub" title={row.title}>
                               {row.title.replace(/\s*\[[^\]]+\]\s*$/, "")}
                             </span>
                           ) : null}
+                          {row.rightsHolder ? (
+                            <span className="royalty-sub">{row.rightsHolder}</span>
+                          ) : null}
                         </div>
                       </td>
-                      <td className="cell-publisher">
-                        <div className="cell-clamp" title={row.publisherName}>{row.publisherName || "—"}</div>
-                      </td>
-                      <td className="cell-holder">
-                        <div className="cell-clamp" title={row.rightsHolder}>{row.rightsHolder || "—"}</div>
-                      </td>
-                      <td className="cell-rate">
+                      <td className="cell-rate" data-label={t("Royalty rate", "인세율")}>
                         <div className="cell-clamp" title={row.royaltyRate}>{row.royaltyRate || "—"}</div>
                       </td>
-                      <td className="royalty-nowrap cell-advance">{money(row.advance)}</td>
-                      <td className="cell-currency">{row.currency || "—"}</td>
+                      <td className="royalty-nowrap cell-stock" data-label={t("Previous stock", "전년도 재고")}>{copies(row.prevStock)}</td>
+                      <td className="royalty-nowrap cell-advance" data-label={t("Advance left", "선인세 잔여")}>{money(row.remainingAdvance)}</td>
+                      <td className="cell-status" data-label={t("Status", "제출 상태")}>
+                        <span className={`royalty-status-badge is-${status}`}>
+                          {statusText(row.webStatus, t)}
+                        </span>
+                      </td>
                       <td className="cell-action">
                         <button
                           type="button"
                           className={`btn royalty-edit-btn ${canEdit ? "btn-primary" : "btn-secondary"}`}
-                          onClick={() => openEditor(row)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openEditor(row);
+                          }}
                         >
                           {canEdit ? t("Enter", "인세입력") : t("View", "보기")}
                         </button>
-                      </td>
-                      <td className="cell-status">
-                        <span className={`royalty-complete-badge ${done ? "is-complete" : "is-incomplete"}`}>
-                          {done ? t("Complete", "완료") : t("Incomplete", "미완료")}
-                        </span>
                       </td>
                     </tr>
                   );
@@ -289,14 +363,14 @@ function PublisherReport({
 
         <p className="form-note" style={{ marginTop: 20 }}>
           {t(
-            "Click “Enter report” to fill figures and set completion status. ",
-            "「인세입력」에서 수치를 작성하고 완료여부를 선택하세요. "
+            "Previous-year stock and the remaining advance come from the contract sheet. Submit marks the title as entered. ",
+            "전년도 재고와 선인세 잔여는 계약 시트 기준입니다. 제출하면 입력완료로 표시됩니다. "
           )}
           <Link href="/contact">{t("Contact LENA", "레나 문의")}</Link>
         </p>
       </div>
 
-      {editingRow ? (
+      {editingRow && live ? (
         <div
           className="royalty-modal-backdrop"
           role="presentation"
@@ -307,6 +381,9 @@ function PublisherReport({
           <div className="royalty-modal" role="dialog" aria-modal="true" aria-labelledby="royalty-edit-title">
             <div className="royalty-modal-head">
               <div id="royalty-edit-title" className="royalty-title-head-block royalty-title-head-in-modal">
+                <span className={`royalty-kind-badge ${editionKind(editingRow) === "set" ? "is-set" : "is-single"}`}>
+                  {editionKind(editingRow) === "set" ? t("Box set", "세트") : t("Single", "단권")}
+                </span>
                 <div className="royalty-title-head-value">{listTitle(editingRow)}</div>
                 {listTitle(editingRow) !== editingRow.title.replace(/\s*\[[^\]]+\]\s*$/, "").trim() ? (
                   <div className="royalty-title-head-value is-original">
@@ -318,100 +395,117 @@ function PublisherReport({
                 {t("Close", "닫기")}
               </button>
             </div>
-            {canEdit ? (
-              <div className="form-row royalty-field-member royalty-complete-row">
-                <label htmlFor="edit-reportComplete">
-                  {t("Completion status", "완료여부")}
-                  <span className="royalty-field-tag member-tag">{t("input", "입력")}</span>
-                </label>
-                <select
-                  id="edit-reportComplete"
-                  value={draft.reportComplete || "incomplete"}
-                  onChange={(e) => setDraft({ ...draft, reportComplete: e.target.value })}
-                >
-                  <option value="incomplete">{t("Incomplete", "미완료")}</option>
-                  <option value="complete">{t("Complete", "완료")}</option>
-                </select>
+
+            <div className="royalty-modal-status">
+              <span className={`royalty-status-badge is-${reportStatusKind(editingRow.webStatus)}`}>
+                {statusText(editingRow.webStatus, t)}
+              </span>
+              {canEdit ? (
+                <span className="royalty-muted">
+                  {t("Submitting marks this title as entered.", "제출하면 입력완료로 바뀝니다.")}
+                </span>
+              ) : (
+                <span className="royalty-muted">
+                  {t("Read-only preview of this publisher.", "출판사 화면 미리보기 (조회 전용)")}
+                </span>
+              )}
+            </div>
+
+            <div className="royalty-keyfacts">
+              <div>
+                <span>{t("Royalty rate", "인세율")}</span>
+                <strong>{editingRow.royaltyRate || "—"}</strong>
               </div>
-            ) : (
-              <div className="form-row royalty-field-sheet royalty-complete-row">
-                <label>{t("Completion status", "완료여부")}</label>
-                <div className="royalty-readonly-value">
-                  <span
-                    className={`royalty-complete-badge ${
-                      draft.reportComplete === "complete" ? "is-complete" : "is-incomplete"
-                    }`}
-                  >
-                    {draft.reportComplete === "complete" ? t("Complete", "완료") : t("Incomplete", "미완료")}
-                  </span>
+              <div>
+                <span>{t("Previous stock (Z)", "전년도 재고 (Z)")}</span>
+                <strong>{copies(editingRow.prevStock)}</strong>
+              </div>
+              <div>
+                <span>{t("Advance left (AG)", "선인세 잔여 (AG)")}</span>
+                <strong>{money(editingRow.remainingAdvance)}</strong>
+              </div>
+              <div>
+                <span>{t("Retail price", "정가")}</span>
+                <strong>{money(editingRow.listPrice)}</strong>
+              </div>
+            </div>
+
+            {canEdit ? (
+              <div className="royalty-field-legend">
+                <span className="royalty-legend-member">{t("Enter these three", "이 세 칸만 입력")}</span>
+                <span className="royalty-legend-auto">{t("Calculated as you type", "입력하면 바로 계산")}</span>
+              </div>
+            ) : null}
+
+            <div className="royalty-entry-grid">
+              {(
+                [
+                  ["printed", t("Year printed copies", "해당년도 인쇄부수")],
+                  ["destroyed", t("Giveaway / destroyed", "증정·파기부수")],
+                  ["salesQty", t("Year sales copies", "해당년도 판매부수")],
+                ] as const
+              ).map(([key, label]) => (
+                <div className="form-row royalty-field-member" key={key}>
+                  <label htmlFor={`pub-${key}`}>
+                    {label}
+                    {canEdit ? <span className="royalty-field-tag member-tag">{t("input", "입력")}</span> : null}
+                  </label>
+                  <input
+                    id={`pub-${key}`}
+                    type="number"
+                    inputMode="decimal"
+                    value={draft[key] ?? ""}
+                    readOnly={!canEdit}
+                    tabIndex={!canEdit ? -1 : undefined}
+                    placeholder="0"
+                    onWheel={(e) => e.currentTarget.blur()}
+                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                  />
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
             {canEdit ? (
-            <div className="royalty-field-legend">
-              <span className="royalty-legend-member">{t("Member input", "회원 입력")}</span>
-              <span className="royalty-legend-auto">{t("Auto-calculated", "자동 계산")}</span>
-              <span className="royalty-legend-sheet">{t("Sheet only (read-only)", "시트 전용 · 수정 불가")}</span>
-            </div>
-            ) : (
-              <p className="royalty-view-only-note">
-                {t("Read-only royalty report for this title.", "이 도서의 인세보고 내역 (조회 전용)")}
+              <p className="royalty-calc-hint" style={{ marginTop: 8 }}>
+                {t("If there were none, enter 0.", "없으면 0을 입력하세요.")}
               </p>
-            )}
-            <div className="royalty-edit-grid">
-              {REPORT_FIELDS.map((field) => {
-                const scriptKey = scriptKeyFor(field.key);
-                const isAuto = AUTO_KEYS.has(field.key);
-                const isMember = PUBLISHER_WRITE_KEYS.includes(
-                  scriptKey as (typeof PUBLISHER_WRITE_KEYS)[number]
-                );
-                const locked = !canEdit || !isMember;
-                return (
-                  <div
-                    className={[
-                      "form-row",
-                      isMember ? "royalty-field-member" : "",
-                      isAuto ? "royalty-field-auto" : "",
-                      !isMember && !isAuto ? "royalty-field-sheet" : "",
-                    ].filter(Boolean).join(" ")}
-                    key={field.key}
-                  >
-                    <label htmlFor={`pub-${field.key}`}>
-                      {t(field.en, field.ko)}
-                      {canEdit && isMember ? <span className="royalty-field-tag member-tag">{t("input", "입력")}</span> : null}
-                      {canEdit && isAuto ? <span className="royalty-field-tag auto-tag">{t("auto", "자동")}</span> : null}
-                      {canEdit && !isMember && !isAuto ? (
-                        <span className="royalty-field-tag sheet-tag">{t("sheet", "시트")}</span>
-                      ) : null}
-                    </label>
-                    <input
-                      id={`pub-${field.key}`}
-                      type={field.kind === "number" ? "number" : "text"}
-                      inputMode={field.kind === "number" ? "decimal" : undefined}
-                      value={draft[field.key] ?? ""}
-                      readOnly={locked}
-                      tabIndex={locked ? -1 : undefined}
-                      onChange={(e) => setDraft({ ...draft, [field.key]: e.target.value })}
-                    />
-                  </div>
-                );
-              })}
+            ) : null}
+
+            <div className="royalty-live" aria-live="polite">
+              <div>
+                <span>{t("Current stock", "당기 재고")}</span>
+                <strong>{copies(live.stock)}</strong>
+              </div>
+              <div>
+                <span>{t("Royalty earned", "발생인세")}</span>
+                <strong>{money(live.royaltyAmount)}</strong>
+              </div>
+              <div>
+                <span>{t("Advance after royalty", "정산 후 선인세 잔여")}</span>
+                <strong>{live.royaltyAmount == null ? "—" : money(live.settledRemaining)}</strong>
+              </div>
+              <div>
+                <span>{t("Additional royalty", "추가인세")}</span>
+                <strong>{live.extraRoyalty == null ? "—" : money(live.extraRoyalty)}</strong>
+              </div>
             </div>
-            {formatRoyaltyBreakdown(draftAsCalc(draft, editingRow), lang === "ko" ? "ko" : "en") ? (
+
+            {breakdown ? (
               <p className="royalty-calc-breakdown" role="status">
                 <strong>{t("Royalty breakdown", "인세 구간 계산")}</strong>
                 {": "}
-                {formatRoyaltyBreakdown(draftAsCalc(draft, editingRow), lang === "ko" ? "ko" : "en")}
+                {breakdown}
               </p>
             ) : null}
+
             {canEdit ? (
               <p className="royalty-calc-hint">
                 {t(
-                  "Auto: cumulative sales = prior cumulative + year sales. Stock = prev + printed − destroyed − sales. Print royalty uses escalating rates on cumulative volume. Ebook: net receipts × rate. Additional royalty = year royalty − remaining advance.",
-                  "자동: 누적 판매 = 직전 누적 + 해당년도 판매. 당기재고 = 전년재고+인쇄−증정파기−판매. 종이책 인세는 누적 판매 기준 구간 인세. 전자책: 순수입×인세율. 추가인세 = 해당년도 인세 − 선인세 잔여."
+                  "Stock = previous stock + printed − giveaway/destroyed − sales. Additional royalty is this year's royalty minus the remaining advance, and not below zero.",
+                  "당기 재고 = 전년도 재고 + 인쇄 − 증정/파기 − 판매. 추가인세는 해당년도 인세에서 선인세 잔여를 뺀 금액이며 0보다 작지 않습니다."
                 )}
               </p>
             ) : null}
+
             <div className="royalty-modal-actions">
               <button type="button" className="btn btn-ghost" onClick={closeEditor}>
                 {canEdit ? t("Cancel", "취소") : t("Close", "닫기")}
@@ -423,10 +517,66 @@ function PublisherReport({
                   disabled={saving === editing || !data?.writeEnabled}
                   onClick={() => saveRow(editingRow)}
                 >
-                  {saving === editing ? t("Saving…", "저장 중…") : t("Save royalty report", "인세보고 저장")}
+                  {saving === editing
+                    ? t("Submitting…", "제출 중…")
+                    : t("Submit royalty report", "인세보고 제출")}
                 </button>
               ) : null}
             </div>
+
+            <div className="royalty-entry-grid royalty-entry-secondary">
+              {(
+                [
+                  ["listPrice", t("Retail price (KRW)", "정가 (원)"), "number"],
+                  ["netReceipts", t("Ebook net receipts", "전자책 순수입"), "number"],
+                  ["pubDate", t("Publication date", "출간일"), "text"],
+                  ["firstPrintRun", t("First print-run", "초판부수"), "number"],
+                ] as const
+              ).map(([key, label, inputKind]) => (
+                <div className="form-row royalty-field-member" key={key}>
+                  <label htmlFor={`pub-${key}`}>
+                    {label}
+                    {canEdit ? <span className="royalty-field-tag member-tag">{t("input", "입력")}</span> : null}
+                  </label>
+                  <input
+                    id={`pub-${key}`}
+                    type={inputKind === "number" ? "number" : "text"}
+                    inputMode={inputKind === "number" ? "decimal" : undefined}
+                    value={draft[key] ?? ""}
+                    readOnly={!canEdit}
+                    tabIndex={!canEdit ? -1 : undefined}
+                    onWheel={(e) => {
+                      if (inputKind === "number") e.currentTarget.blur();
+                    }}
+                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <details className="royalty-contract-details">
+              <summary>{t("Contract details", "계약 정보")}</summary>
+              <dl>
+                <div>
+                  <dt>{t("Agreement date", "계약일")}</dt>
+                  <dd>{editingRow.contractDate || "—"}</dd>
+                </div>
+                <div>
+                  <dt>{t("Rights holder", "저작권사")}</dt>
+                  <dd>{editingRow.rightsHolder || "—"}</dd>
+                </div>
+                <div>
+                  <dt>{t("Advance", "선인세")}</dt>
+                  <dd>
+                    {money(editingRow.advance)} {editingRow.currency || ""}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("Cumulative sales", "누적 판매")}</dt>
+                  <dd>{copies(live.totalSold)}</dd>
+                </div>
+              </dl>
+            </details>
           </div>
         </div>
       ) : null}
@@ -446,6 +596,8 @@ export default function RoyaltiesPage() {
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [tab, setTab] = useState<Tab>("contracts");
   const [saving, setSaving] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editionFilter, setEditionFilter] = useState<"all" | "single" | "set">("all");
   const [editing, setEditing] = useState<string | null>(null);
   function closeEditor() {
     setEditing(null);
@@ -514,27 +666,50 @@ export default function RoyaltiesPage() {
     const key = row.sourceRow || `${row.contractId}-${row.format}`;
     setSaving(key);
     setError("");
+    setNotice("");
     const isAdmin = role === "admin";
     const fields: Record<string, string | number | null> = {};
-    const writeKey: Record<string, string> = {
-      publisherName: "org",
-      listPrice: "retailPrice",
-      netReceipts: "ebookNetReceipts",
-      printed: "printed2025",
-      destroyed: "destroyed2025",
-      stock: "currentStock",
-      groupExtraRoyalty: "paymentDue",
-    };
-    for (const field of REPORT_FIELDS) {
-      const scriptKey = writeKey[field.key] || field.key;
-      if (!isAdmin && !PUBLISHER_WRITE_KEYS.includes(scriptKey as (typeof PUBLISHER_WRITE_KEYS)[number])) {
-        continue;
+    const live = liveSettlement(row, draft);
+    if (!isAdmin) {
+      const blank = ["printed", "destroyed", "salesQty"].some((field) => !(draft[field] || "").trim());
+      if (blank) {
+        setError(t("Enter print, giveaway/destroyed, and sales. Use 0 if none.", "인쇄·증정/파기·판매부수를 입력해 주세요. 없으면 0입니다."));
+        setSaving("");
+        return;
       }
-      const text = draft[field.key] ?? "";
-      if (field.kind === "number") {
-        fields[scriptKey] = text.trim() === "" ? null : Number(text.replace(/,/g, ""));
-      } else {
-        fields[scriptKey] = text;
+      const putNumber = (scriptKey: string, draftKey: string) => {
+        const text = (draft[draftKey] || "").trim().replace(/,/g, "");
+        if (!text) return;
+        const n = Number(text);
+        if (Number.isFinite(n)) fields[scriptKey] = n;
+      };
+      const pubDate = (draft.pubDate || "").trim();
+      if (pubDate) fields.pubDate = pubDate;
+      putNumber("firstPrintRun", "firstPrintRun");
+      putNumber("retailPrice", "listPrice");
+      putNumber("ebookNetReceipts", "netReceipts");
+      putNumber("printed2025", "printed");
+      putNumber("destroyed2025", "destroyed");
+      putNumber("salesQty", "salesQty");
+      if (live.totalSold != null) fields.totalSold = live.totalSold;
+    } else {
+      const writeKey: Record<string, string> = {
+        publisherName: "org",
+        listPrice: "retailPrice",
+        netReceipts: "ebookNetReceipts",
+        printed: "printed2025",
+        destroyed: "destroyed2025",
+        stock: "currentStock",
+        groupExtraRoyalty: "paymentDue",
+      };
+      for (const field of REPORT_FIELDS) {
+        const scriptKey = writeKey[field.key] || field.key;
+        const text = draft[field.key] ?? "";
+        if (field.kind === "number") {
+          fields[scriptKey] = text.trim() === "" ? null : Number(text.replace(/,/g, ""));
+        } else {
+          fields[scriptKey] = text;
+        }
       }
     }
     try {
@@ -553,6 +728,35 @@ export default function RoyaltiesPage() {
       if (!res.ok) {
         setError(body.error || t("Save failed.", "저장에 실패했습니다."));
         return;
+      }
+      if (!isAdmin) {
+        setNotice(
+          t(
+            "Submitted. This title is now marked as entered.",
+            "제출했습니다. 이 도서는 입력완료로 표시됩니다."
+          )
+        );
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            contracts: prev.contracts.map((item) =>
+              item.sourceRow === row.sourceRow
+                ? {
+                    ...item,
+                    webStatus: "입력완료",
+                    printed: live.printed,
+                    destroyed: live.destroyed,
+                    salesQty: live.salesQty,
+                    totalSold: live.totalSold,
+                    stock: live.stock,
+                    royaltyAmount: live.royaltyAmount,
+                    groupExtraRoyalty: live.extraRoyalty,
+                  }
+                : item
+            ),
+          };
+        });
       }
       setEditing(null);
       await load();
@@ -626,6 +830,7 @@ export default function RoyaltiesPage() {
           load={load}
           readOnly
           loading={loading}
+          notice={notice}
         />
       </>
     );
@@ -650,6 +855,7 @@ export default function RoyaltiesPage() {
         saveRow={saveRow}
         saving={saving}
         load={load}
+        notice={notice}
       />
     );
   }
@@ -770,6 +976,25 @@ export default function RoyaltiesPage() {
               >
                 {t("Download Excel", "엑셀 다운로드")}
               </a>
+              <div className="royalty-filters" role="group" aria-label={t("Edition filter", "판형 필터")}>
+                {(
+                  [
+                    ["all", t("All", "전체")],
+                    ["single", t("Single", "단권")],
+                    ["set", t("Box set", "세트")],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={editionFilter === id ? "btn btn-primary" : "btn btn-secondary"}
+                    aria-pressed={editionFilter === id}
+                    onClick={() => setEditionFilter(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             {role === "admin" && data?.reminder ? (
               <p className="royalty-banner">{data.reminder}</p>
@@ -843,7 +1068,9 @@ export default function RoyaltiesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((row) => {
+                  {filtered
+                    .filter((row) => editionFilter === "all" || editionKind(row) === editionFilter)
+                    .map((row) => {
                     const key = row.sourceRow || `${row.contractId}-${row.format}`;
                     const open = editing === key;
                     const formula = formulaCurrentStock(row);
@@ -864,8 +1091,17 @@ export default function RoyaltiesPage() {
                             {row.contractDate || "—"}
                           </td>
                           <td>
+                            <span className={`royalty-kind-badge ${editionKind(row) === "set" ? "is-set" : "is-single"}`}>
+                              {editionKind(row) === "set" ? t("Box set", "세트") : t("Single", "단권")}
+                            </span>{" "}
                             {row.title}
-                            <div className="royalty-muted">{row.format}</div>
+                            <div className="royalty-muted">
+                              {t("Prev stock", "전년재고")} {copies(row.prevStock)}
+                              {" · "}
+                              {t("Advance left", "선인세 잔여")} {money(row.remainingAdvance)}
+                              {" · "}
+                              {t("Rate", "인세율")} {row.royaltyRate || "—"}
+                            </div>
                             {role === "admin" && row.advanceWarning ? (
                               <div className="royalty-banner" style={{ margin: "6px 0 0", padding: "4px 8px" }}>
                                 {t("Check the advance link", "선인세 관계 확인필요")}
@@ -885,11 +1121,9 @@ export default function RoyaltiesPage() {
                             ) : null}
                           </td>
                           <td>
-                            {row.webStatus === "승인"
-                              ? t("Approved", "승인")
-                              : row.webStatus === "입력완료"
-                                ? t("Complete", "입력완료")
-                                : t("Not entered", "미입력")}
+                            <span className={`royalty-status-badge is-${reportStatusKind(row.webStatus)}`}>
+                              {statusText(row.webStatus, t)}
+                            </span>
                             {row.flags?.length ? (
                               <div className="royalty-muted">{row.flags.join(", ")}</div>
                             ) : null}

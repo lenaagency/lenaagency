@@ -2311,6 +2311,7 @@ a.tag-link:hover {
 .royalty-table-list .cell-title .royalty-title-cell {
   min-width: 0;
   max-width: 100%;
+  align-items: flex-start;
 }
 
 .royalty-table-list .cell-title .royalty-title-cell strong {
@@ -2585,6 +2586,7 @@ a.tag-link:hover {
   border: none;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
   min-width: 0;
 }
@@ -2796,6 +2798,280 @@ a.tag-link:hover {
   color: #2e7d32;
   border-radius: var(--radius);
   font-size: 0.88rem;
+}
+
+.royalty-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.royalty-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.royalty-summary-card span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.royalty-summary-card strong {
+  font-size: 1.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.royalty-progress {
+  height: 8px;
+  background: #ece7e1;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.royalty-progress span {
+  display: block;
+  height: 100%;
+  background: #2e7d32;
+}
+
+.royalty-progress-label {
+  margin: 0 0 16px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.royalty-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.royalty-table-publisher {
+  min-width: 760px;
+}
+
+.royalty-table-publisher col.col-title {
+  width: 34%;
+}
+
+.royalty-table-publisher col.col-rate {
+  width: 14%;
+}
+
+.royalty-table-publisher col.col-stock,
+.royalty-table-publisher col.col-advance {
+  width: 13%;
+}
+
+.royalty-table-publisher col.col-status,
+.royalty-table-publisher col.col-action {
+  width: 13%;
+}
+
+.royalty-table-list .cell-stock {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.royalty-row-click {
+  cursor: pointer;
+}
+
+.royalty-kind-badge,
+.royalty-status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.royalty-kind-badge.is-single {
+  background: #f3f0eb;
+  color: #5c564f;
+  border: 1px solid #ddd6cc;
+}
+
+.royalty-kind-badge.is-set {
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+}
+
+.royalty-status-badge.is-missing {
+  background: #fff4e5;
+  color: #9a5b00;
+}
+
+.royalty-status-badge.is-submitted {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.royalty-status-badge.is-approved {
+  background: #e8eefc;
+  color: #1d4ed8;
+}
+
+.royalty-modal-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.royalty-keyfacts,
+.royalty-live {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.royalty-live {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 12px;
+  background: #f3faf5;
+  border: 1px solid #b7d9c0;
+  border-radius: var(--radius-lg);
+}
+
+.royalty-keyfacts > div,
+.royalty-live > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.royalty-keyfacts span,
+.royalty-live span {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.royalty-keyfacts strong,
+.royalty-live strong {
+  font-size: 1.02rem;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+
+.royalty-live strong {
+  color: #1f4d2e;
+}
+
+.royalty-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.royalty-entry-secondary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.royalty-contract-details {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  background: #faf8f5;
+}
+
+.royalty-contract-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.royalty-contract-details dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin: 10px 0 0;
+}
+
+.royalty-contract-details dt {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.royalty-contract-details dd {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .royalty-keyfacts,
+  .royalty-live,
+  .royalty-entry-grid,
+  .royalty-entry-secondary,
+  .royalty-contract-details dl {
+    grid-template-columns: 1fr;
+  }
+
+  .royalty-table-wrap:has(.royalty-table-publisher) {
+    overflow: visible;
+  }
+
+  .royalty-table-publisher {
+    min-width: 0;
+  }
+
+  .royalty-table-publisher thead {
+    display: none;
+  }
+
+  .royalty-table-publisher,
+  .royalty-table-publisher tbody,
+  .royalty-table-publisher tr,
+  .royalty-table-publisher td {
+    display: block;
+    width: 100%;
+  }
+
+  .royalty-table-publisher tr {
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .royalty-table-publisher td,
+  .royalty-table-publisher .cell-status,
+  .royalty-table-publisher .cell-action,
+  .royalty-table-publisher .cell-rate,
+  .royalty-table-publisher .cell-stock,
+  .royalty-table-publisher .cell-advance {
+    padding: 4px 0;
+    text-align: left !important;
+    border-bottom: none;
+  }
+
+  .royalty-table-publisher td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .royalty-table-publisher .cell-action .royalty-edit-btn {
+    width: auto;
+    max-width: none;
+    margin: 8px 0 0;
+  }
 }
 
 @media (max-width: 560px) {

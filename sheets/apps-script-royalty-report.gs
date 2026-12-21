@@ -21,8 +21,19 @@ var TZ = "Asia/Seoul";
 /** January 1 opens the new reporting year. */
 var YEAR_OPEN_MONTH = 1;
 var YEAR_OPEN_DAY = 1;
-/** false = never write the original 계약목록. true = append one status column only. */
+/**
+ * false = never write the original rights tab.
+ * true = after submit/approve, write AA–AH and AI (인세보고상태) on the matching source_row.
+ * Leave false until the representative approves a redeploy.
+ */
 var WRITE_MASTER_STATUS = false;
+/**
+ * true = snapshot overlays the latest rights Z (전년도 재고) and AG (선인세 잔여)
+ * onto year_input by source_row, then returns those values.
+ * Blank master cells and mismatched file numbers are left unchanged.
+ * This does not write the master rights tab.
+ */
+var SYNC_MASTER_BALANCES = true;
 
 function doPost(e) {
   try {
@@ -91,6 +102,10 @@ function snapshot_(body) {
   ensureYearHeaders_();
   ensureContractColumns_();
   var year = String((body && body.year) || new Date().getFullYear());
+  var masterSync = { ok: true, updated: 0, skipped: true };
+  if (shouldSyncMaster_(body)) {
+    masterSync = syncMasterBalances_(year);
+  }
   var yearRows = sheetObjects_("year_input").filter(function (row) {
     return String(row.year || "") === year;
   });
@@ -115,8 +130,81 @@ function snapshot_(body) {
     contracts: yearRows,
     issues: sheetObjects_("issues"),
     reminder: reminder,
+    masterSync: masterSync,
     syncedAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss"),
   };
+}
+
+function shouldSyncMaster_(body) {
+  if (body && body.syncMaster === false) return false;
+  if (body && body.syncMaster === true) return true;
+  return SYNC_MASTER_BALANCES === true;
+}
+
+/**
+ * Copy rights!Z and rights!AG into the matching year_input row.
+ * Guards: rights tab only, source_row in range, file number matches when both exist,
+ * and a blank master cell does not erase the working value.
+ */
+function syncMasterBalances_(year) {
+  var master;
+  try {
+    master = SpreadsheetApp.openById(MASTER_ID).getSheetByName("rights");
+  } catch (err) {
+    return { ok: false, updated: 0, message: "rights tab unavailable" };
+  }
+  if (!master) return { ok: false, updated: 0, message: "rights tab missing" };
+  var masterLast = master.getLastRow();
+  if (masterLast < 2) return { ok: true, updated: 0 };
+
+  var sh = sheetByName_("year_input");
+  var values = sh.getDataRange().getValues();
+  if (values.length < 2) return { ok: true, updated: 0 };
+  var headers = values[0].map(function (h) {
+    return String(h || "").trim();
+  });
+  var yearCol = headers.indexOf("year");
+  var tabCol = headers.indexOf("source_tab");
+  var sourceCol = headers.indexOf("source_row");
+  var idCol = headers.indexOf("contract_id");
+  var zCol = headers.indexOf("전년도 재고부수");
+  var agCol = headers.indexOf("잔여선인세(KRW)");
+  if (sourceCol < 0 || zCol < 0 || agCol < 0) {
+    return { ok: false, updated: 0, message: "year_input balance columns missing" };
+  }
+
+  // A through AG so column Z (26) and AG (33) are included. 4-arg getRange uses counts.
+  var masterValues = master.getRange(1, 1, masterLast, 33).getValues();
+  var updated = 0;
+  for (var r = 1; r < values.length; r++) {
+    if (year && yearCol >= 0 && String(values[r][yearCol] || "").trim() !== String(year)) continue;
+    var tab = tabCol >= 0 ? String(values[r][tabCol] || "").trim() : "rights";
+    if (tab && tab !== "rights") continue;
+    var sourceRow = Number(String(values[r][sourceCol] || "").trim());
+    if (!isFinite(sourceRow) || Math.floor(sourceRow) !== sourceRow || sourceRow < 2 || sourceRow > masterLast) {
+      continue;
+    }
+    var masterRow = masterValues[sourceRow - 1];
+    if (!masterRow) continue;
+    var masterFile = String(masterRow[0] || "").trim();
+    var contractId = idCol >= 0 ? String(values[r][idCol] || "").trim() : "";
+    if (masterFile && contractId && masterFile !== contractId) continue;
+
+    var changed = false;
+    if (writeBalanceCell_(sh, r + 1, zCol, values[r][zCol], masterRow[25])) changed = true;
+    if (writeBalanceCell_(sh, r + 1, agCol, values[r][agCol], masterRow[32])) changed = true;
+    if (changed) updated++;
+  }
+  return { ok: true, updated: updated };
+}
+
+function writeBalanceCell_(sh, sheetRow, colIndex, current, masterValue) {
+  var masterNum = numCell_(masterValue);
+  if (masterNum == null) return false;
+  var currentNum = numCell_(current);
+  if (currentNum === masterNum) return false;
+  sh.getRange(sheetRow, colIndex + 1).setValue(masterNum);
+  return true;
 }
 
 function credential_(loginId) {
@@ -620,18 +708,60 @@ function approve_(body) {
   return { ok: true, approved: n };
 }
 
+/**
+ * Write submitted figures back to rights AA–AH and the completion mark in AI.
+ * Runs only when WRITE_MASTER_STATUS is true. Does not clear cells with blanks.
+ * Skips the row when the file number does not match. Does not overwrite AG when
+ * the master balance has changed since the report row was synced.
+ * AI header is set to 인세보고상태 only when that header cell is empty.
+ * An unexpected AI header is left untouched and the status is not written.
+ */
 function writeMasterStatus_(yearSheet, row, status) {
   if (!WRITE_MASTER_STATUS) return;
   var obj = readRowObject_(yearSheet, row);
   var tab = String(obj.source_tab || "");
   var sourceRow = Number(obj.source_row);
-  if (!tab || !sourceRow) return;
-  var master = SpreadsheetApp.openById(MASTER_ID).getSheetByName(tab);
-  if (!master) return;
-  var headers = headerRow_(master);
-  var col = indexOfHeader_(headers, "인세웹상태");
-  if (col < 0) col = ensureHeader_(master, "인세웹상태");
-  master.getRange(sourceRow, col + 1).setValue(String(obj.year || "") + " " + status);
+  if (tab !== "rights" || !isFinite(sourceRow) || Math.floor(sourceRow) !== sourceRow || sourceRow < 2) return;
+  var master;
+  try {
+    master = SpreadsheetApp.openById(MASTER_ID).getSheetByName("rights");
+  } catch (err) {
+    return;
+  }
+  if (!master || sourceRow > master.getLastRow()) return;
+  var masterFile = String(master.getRange(sourceRow, 1).getValue() || "").trim();
+  var contractId = String(obj.contract_id || "").trim();
+  if (masterFile && contractId && masterFile !== contractId) return;
+
+  var columns = [
+    { col: 27, key: "인쇄부수" },
+    { col: 28, key: "증정·파기부수" },
+    { col: 29, key: "판매부수" },
+    { col: 30, key: "누적 판매부수" },
+    { col: 31, key: "당기 재고부수" },
+    { col: 32, key: "발생인세(KRW)" },
+    { col: 33, key: "잔여선인세(KRW)", balance: true },
+    { col: 34, key: "추가인세(KRW)" },
+  ];
+  for (var i = 0; i < columns.length; i++) {
+    var spec = columns[i];
+    var value = numCell_(obj[spec.key]);
+    if (value == null) continue;
+    if (spec.balance) {
+      var masterAg = numCell_(master.getRange(sourceRow, spec.col).getValue());
+      if (masterAg != null && masterAg !== value) continue;
+    }
+    master.getRange(sourceRow, spec.col).setValue(value);
+  }
+
+  var aiHeader = String(master.getRange(1, 35).getValue() || "").trim();
+  if (!aiHeader) {
+    master.getRange(1, 35).setValue("인세보고상태");
+    aiHeader = "인세보고상태";
+  }
+  if (aiHeader !== "인세보고상태" && aiHeader !== "인세웹상태") return;
+  var year = String(obj.year || "").trim();
+  master.getRange(sourceRow, 35).setValue(year ? year + " " + status : status);
 }
 
 function nightlyTrigger_() {
