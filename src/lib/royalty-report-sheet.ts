@@ -35,7 +35,7 @@ type PublisherCredential = {
 
 const SNAPSHOT_TAG = "royalty-snapshot";
 const CREDENTIAL_TAG = "royalty-credentials";
-const SNAPSHOT_REVALIDATE_SEC = 120;
+const SNAPSHOT_REVALIDATE_SEC = 300;
 const CREDENTIAL_REVALIDATE_SEC = 300;
 
 export function royaltyReportConfigured(): boolean {
@@ -114,8 +114,12 @@ function issueFromSheet(row: Record<string, unknown>): RoyaltyIssue | null {
   };
 }
 
-async function fetchRoyaltySnapshot(year: string): Promise<RoyaltySnapshot> {
-  const data = await callScript("snapshot", { year });
+async function fetchRoyaltySnapshot(year: string, forceRefresh = false): Promise<RoyaltySnapshot> {
+  const data = await callScript("snapshot", {
+    year,
+    forceRefresh,
+    syncMaster: forceRefresh,
+  });
   const contracts = applyGroupExtraRoyalty(
     (data.contracts || [])
       .map(contractFromSheet)
@@ -140,15 +144,15 @@ async function fetchRoyaltySnapshot(year: string): Promise<RoyaltySnapshot> {
  * Callers must still filter by the signed-in publisher before responding.
  */
 const readCachedSnapshot = unstable_cache(
-  async (year: string) => fetchRoyaltySnapshot(year),
-  ["royalty-snapshot-v2"],
+  async (year: string) => fetchRoyaltySnapshot(year, false),
+  ["royalty-snapshot-v4"],
   { revalidate: SNAPSHOT_REVALIDATE_SEC, tags: [SNAPSHOT_TAG] }
 );
 
 export async function loadRoyaltySnapshot(fresh = false, year?: string): Promise<RoyaltySnapshot> {
   const key = year || String(new Date().getFullYear());
   if (fresh) {
-    const snapshot = await fetchRoyaltySnapshot(key);
+    const snapshot = await fetchRoyaltySnapshot(key, true);
     bustRoyaltyReportCache();
     return snapshot;
   }

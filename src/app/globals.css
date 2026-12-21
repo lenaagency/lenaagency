@@ -2928,6 +2928,133 @@ a.tag-link:hover {
   color: #1d4ed8;
 }
 
+.royalty-renewal-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.royalty-expire-badge,
+.royalty-renewal-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.royalty-expire-badge.is-expired {
+  background: #fde8ea;
+  color: #9b1c2e;
+}
+
+.royalty-expire-badge.is-due {
+  background: #fff4e5;
+  color: #9a5b00;
+}
+
+.royalty-renewal-badge.is-hope {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.royalty-renewal-badge.is-end {
+  background: #f3f0eb;
+  color: #5c564f;
+}
+
+.royalty-renewal-badge.is-none {
+  background: #fff8e6;
+  color: #8a5a00;
+}
+
+.royalty-renewal-card {
+  margin: 0 0 16px;
+  padding: 14px 14px 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid #f0c36d;
+  background: #fff8ee;
+}
+
+.royalty-renewal-card.is-expired {
+  border-color: #e8a0aa;
+  background: #fff5f6;
+}
+
+.royalty-renewal-card-kicker {
+  margin: 0 0 10px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.royalty-renewal-card-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.royalty-renewal-card-date span:first-child {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.royalty-renewal-card-date strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.royalty-renewal-card-help {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
+.royalty-renewal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.royalty-renewal-choice-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.royalty-renewal-choice {
+  appearance: none;
+  border: 1px solid #d4cec6;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.royalty-renewal-choice:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.royalty-renewal-choice.is-selected.is-hope {
+  background: #e8f5e9;
+  border-color: #81c784;
+  color: #2e7d32;
+}
+
+.royalty-renewal-choice.is-selected.is-end {
+  background: #f3f0eb;
+  border-color: #b7aea4;
+  color: #3f3a36;
+}
+
 .royalty-modal-status {
   display: flex;
   flex-wrap: wrap;

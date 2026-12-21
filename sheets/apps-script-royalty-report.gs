@@ -23,17 +23,21 @@ var YEAR_OPEN_MONTH = 1;
 var YEAR_OPEN_DAY = 1;
 /**
  * false = never write the original rights tab.
- * true = after submit/approve, write AA–AH and AI (인세보고상태) on the matching source_row.
- * Leave false until the representative approves a redeploy.
+ * true = after submit/approve, write AA–AH, AI (인세보고상태), and AJ (재계약여부)
+ * on the matching source_row.
+ * Keep false in this repository. Turn it on only after the representative
+ * approves a separate Apps Script redeploy.
  */
 var WRITE_MASTER_STATUS = false;
 /**
- * true = snapshot overlays the latest rights Z (전년도 재고) and AG (선인세 잔여)
- * onto year_input by source_row, then returns those values.
+ * true = snapshot overlays the latest rights Z (전년도 재고), AG (선인세 잔여),
+ * and T (계약만료일) onto year_input by source_row, then returns those values.
  * Blank master cells and mismatched file numbers are left unchanged.
  * This does not write the master rights tab.
  */
 var SYNC_MASTER_BALANCES = true;
+var RENEWAL_HOPE = "재계약 희망";
+var RENEWAL_END = "계약 종료";
 
 function doPost(e) {
   try {
@@ -71,6 +75,7 @@ var FIELD_COLUMNS = {
   fxRate: "환율",
   pubDeadline: "출간기한",
   expiration: "계약만료일",
+  renewalIntent: "재계약여부",
   sellOff: "Sell-off",
   pubDate: "출간일",
   firstPrintRun: "초판부수",
@@ -96,15 +101,28 @@ var PUBLISHER_FIELDS = {
   destroyed2025: 1,
   salesQty: 1,
   totalSold: 1,
+  renewalIntent: 1,
 };
 
+var SNAPSHOT_CACHE_SEC = 180;
+var MASTER_SYNC_CACHE_SEC = 180;
+var SNAPSHOT_CACHE_CHUNK = 90000;
+
 function snapshot_(body) {
+  var year = String((body && body.year) || new Date().getFullYear());
+  var force = Boolean(body && (body.forceRefresh === true || body.fresh === true));
+  if (!force) {
+    var cached = readSnapshotCache_(year);
+    if (cached) return cached;
+  }
   ensureYearHeaders_();
   ensureContractColumns_();
-  var year = String((body && body.year) || new Date().getFullYear());
   var masterSync = { ok: true, updated: 0, skipped: true };
-  if (shouldSyncMaster_(body)) {
+  if (shouldSyncMaster_(body, force)) {
     masterSync = syncMasterBalances_(year);
+    if (masterSync && masterSync.ok) {
+      CacheService.getScriptCache().put("master-sync-ok", "1", MASTER_SYNC_CACHE_SEC);
+    }
   }
   var yearRows = sheetObjects_("year_input").filter(function (row) {
     return String(row.year || "") === year;
@@ -123,7 +141,7 @@ function snapshot_(body) {
     var reminders = sheetObjects_("reminders");
     if (reminders.length) reminder = String(reminders[reminders.length - 1].text || "");
   } catch (ignore) {}
-  return {
+  var result = {
     ok: true,
     year: year,
     publishers: publishers,
@@ -133,16 +151,71 @@ function snapshot_(body) {
     masterSync: masterSync,
     syncedAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss"),
   };
+  writeSnapshotCache_(year, result);
+  return result;
 }
 
-function shouldSyncMaster_(body) {
+function shouldSyncMaster_(body, force) {
+  if (SYNC_MASTER_BALANCES !== true) return false;
   if (body && body.syncMaster === false) return false;
-  if (body && body.syncMaster === true) return true;
-  return SYNC_MASTER_BALANCES === true;
+  if (force || (body && body.syncMaster === true)) return true;
+  return CacheService.getScriptCache().get("master-sync-ok") !== "1";
+}
+
+function snapshotCacheKey_(year) {
+  return "snap:" + String(year || "");
+}
+
+function readSnapshotCache_(year) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var key = snapshotCacheKey_(year);
+    var n = Number(cache.get(key + ":n") || 0);
+    if (!n) return null;
+    var parts = [];
+    for (var i = 0; i < n; i++) {
+      var part = cache.get(key + ":" + i);
+      if (part == null) return null;
+      parts.push(part);
+    }
+    var parsed = JSON.parse(parts.join(""));
+    return parsed && parsed.ok ? parsed : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function writeSnapshotCache_(year, result) {
+  try {
+    var text = JSON.stringify(result);
+    var key = snapshotCacheKey_(year);
+    var n = Math.ceil(text.length / SNAPSHOT_CACHE_CHUNK) || 1;
+    var payload = {};
+    payload[key + ":n"] = String(n);
+    for (var i = 0; i < n; i++) {
+      payload[key + ":" + i] = text.substring(i * SNAPSHOT_CACHE_CHUNK, (i + 1) * SNAPSHOT_CACHE_CHUNK);
+    }
+    CacheService.getScriptCache().putAll(payload, SNAPSHOT_CACHE_SEC);
+  } catch (err) {}
+}
+
+function bustSnapshotCache_() {
+  try {
+    var cache = CacheService.getScriptCache();
+    cache.remove("master-sync-ok");
+    var year = new Date().getFullYear();
+    var years = [String(year - 1), String(year), String(year + 1)];
+    for (var y = 0; y < years.length; y++) {
+      var key = snapshotCacheKey_(years[y]);
+      var n = Number(cache.get(key + ":n") || 0);
+      cache.remove(key + ":n");
+      for (var i = 0; i < n; i++) cache.remove(key + ":" + i);
+    }
+  } catch (err) {}
 }
 
 /**
- * Copy rights!Z and rights!AG into the matching year_input row.
+ * Copy rights!Z, rights!AG, and rights!T into the matching year_input row.
  * Guards: rights tab only, source_row in range, file number matches when both exist,
  * and a blank master cell does not erase the working value.
  */
@@ -169,11 +242,12 @@ function syncMasterBalances_(year) {
   var idCol = headers.indexOf("contract_id");
   var zCol = headers.indexOf("전년도 재고부수");
   var agCol = headers.indexOf("잔여선인세(KRW)");
+  var expCol = headers.indexOf("계약만료일");
   if (sourceCol < 0 || zCol < 0 || agCol < 0) {
     return { ok: false, updated: 0, message: "year_input balance columns missing" };
   }
 
-  // A through AG so column Z (26) and AG (33) are included. 4-arg getRange uses counts.
+  // A through AG so column T (20), Z (26), and AG (33) are included. 4-arg getRange uses counts.
   var masterValues = master.getRange(1, 1, masterLast, 33).getValues();
   var updated = 0;
   for (var r = 1; r < values.length; r++) {
@@ -191,11 +265,45 @@ function syncMasterBalances_(year) {
     if (masterFile && contractId && masterFile !== contractId) continue;
 
     var changed = false;
-    if (writeBalanceCell_(sh, r + 1, zCol, values[r][zCol], masterRow[25])) changed = true;
-    if (writeBalanceCell_(sh, r + 1, agCol, values[r][agCol], masterRow[32])) changed = true;
+    var nextZ = nextBalanceValue_(values[r][zCol], masterRow[25]);
+    if (nextZ !== null) {
+      values[r][zCol] = nextZ;
+      changed = true;
+    }
+    var nextAg = nextBalanceValue_(values[r][agCol], masterRow[32]);
+    if (nextAg !== null) {
+      values[r][agCol] = nextAg;
+      changed = true;
+    }
+    if (expCol >= 0) {
+      var nextExp = nextTextValue_(values[r][expCol], masterRow[19]);
+      if (nextExp !== null) {
+        values[r][expCol] = nextExp;
+        changed = true;
+      }
+    }
     if (changed) updated++;
   }
+  if (updated) {
+    sh.getRange(1, 1, values.length, values[0].length).setValues(values);
+  }
   return { ok: true, updated: updated };
+}
+
+function nextBalanceValue_(current, masterValue) {
+  var masterNum = numCell_(masterValue);
+  if (masterNum == null) return null;
+  var currentNum = numCell_(current);
+  if (currentNum === masterNum) return null;
+  return masterNum;
+}
+
+function nextTextValue_(current, masterValue) {
+  var masterText = masterTextCell_(masterValue);
+  if (!masterText) return null;
+  var currentText = masterTextCell_(current);
+  if (currentText === masterText) return null;
+  return masterText;
 }
 
 function writeBalanceCell_(sh, sheetRow, colIndex, current, masterValue) {
@@ -205,6 +313,31 @@ function writeBalanceCell_(sh, sheetRow, colIndex, current, masterValue) {
   if (currentNum === masterNum) return false;
   sh.getRange(sheetRow, colIndex + 1).setValue(masterNum);
   return true;
+}
+
+function masterTextCell_(value) {
+  if (value instanceof Date) {
+    if (isNaN(value.getTime())) return "";
+    return Utilities.formatDate(value, TZ, "yyyy-MM-dd");
+  }
+  if (value === "" || value == null) return "";
+  return String(value).trim();
+}
+
+function writeTextCell_(sh, sheetRow, colIndex, current, masterValue) {
+  var masterText = masterTextCell_(masterValue);
+  if (!masterText) return false;
+  var currentText = masterTextCell_(current);
+  if (currentText === masterText) return false;
+  sh.getRange(sheetRow, colIndex + 1).setValue(masterText);
+  return true;
+}
+
+function normalizeRenewal_(value) {
+  var text = String(value == null ? "" : value).trim();
+  if (!text) return "";
+  if (text === RENEWAL_HOPE || text === RENEWAL_END) return text;
+  return null;
 }
 
 function credential_(loginId) {
@@ -248,6 +381,7 @@ function setAccount_(body) {
   if (body.active != null && String(body.active).trim() && activeCol >= 0) {
     sh.getRange(row, activeCol + 1).setValue(String(body.active).trim());
   }
+  bustSnapshotCache_();
   return { ok: true, publisherId: publisherId };
 }
 
@@ -258,6 +392,13 @@ function submitReport_(body) {
   var publisherId = String(body.publisherId || "").trim();
   var asAdmin = body.asAdmin === true;
   var fields = body.fields || {};
+  if (Object.prototype.hasOwnProperty.call(fields, "renewalIntent")) {
+    var renewal = normalizeRenewal_(fields.renewalIntent);
+    if (renewal == null) {
+      return { ok: false, message: "renewalIntent must be 재계약 희망 or 계약 종료" };
+    }
+    fields.renewalIntent = renewal;
+  }
   var keys = Object.keys(fields);
   if (!asAdmin) {
     for (var k = 0; k < keys.length; k++) {
@@ -322,6 +463,7 @@ function submitReport_(body) {
   }
   if (timeCol >= 0) sh.getRange(row, timeCol + 1).setValue(stamp);
   writeMasterStatus_(sh, row, "입력완료");
+  bustSnapshotCache_();
   return { ok: true, sourceRow: sourceRow, submittedAt: stamp };
 }
 
@@ -560,7 +702,7 @@ var YEAR_HEADERS = [
   "출간기한", "계약만료일", "Sell-off", "출간일", "초판부수", "정가/기준가(KRW)",
   "전자/오디오 순수입(KRW)", "전년도 재고부수", "인쇄부수", "증정·파기부수", "판매부수",
   "누적 판매부수", "당기 재고부수", "발생인세(KRW)", "잔여선인세(KRW)", "추가인세(KRW)",
-  "advance_group_id", "상태", "웹입력일시", "승인일시", "비고"
+  "advance_group_id", "상태", "웹입력일시", "승인일시", "비고", "재계약여부"
 ];
 
 function ensureYearHeaders_() {
@@ -598,6 +740,7 @@ function openYear_(year) {
   var added = 0;
   added += copyMasterTab_("rights", year, sh, existing, prev, publishers);
   added += copyMasterTab_("co-pro", year, sh, existing, prev, publishers);
+  bustSnapshotCache_();
   return { ok: true, year: year, added: added };
 }
 
@@ -705,16 +848,20 @@ function approve_(body) {
     writeMasterStatus_(sh, row, "승인");
     n++;
   }
+  bustSnapshotCache_();
   return { ok: true, approved: n };
 }
 
 /**
- * Write submitted figures back to rights AA–AH and the completion mark in AI.
+ * Write submitted figures back to rights AA–AH, the completion mark in AI,
+ * and the renewal answer in AJ.
  * Runs only when WRITE_MASTER_STATUS is true. Does not clear cells with blanks.
  * Skips the row when the file number does not match. Does not overwrite AG when
  * the master balance has changed since the report row was synced.
  * AI header is set to 인세보고상태 only when that header cell is empty.
  * An unexpected AI header is left untouched and the status is not written.
+ * AI and AJ cells that contain a formula, number, or other memo are never overwritten.
+ * AJ is written only when the publisher chose 재계약 희망 or 계약 종료.
  */
 function writeMasterStatus_(yearSheet, row, status) {
   if (!WRITE_MASTER_STATUS) return;
@@ -754,14 +901,60 @@ function writeMasterStatus_(yearSheet, row, status) {
     master.getRange(sourceRow, spec.col).setValue(value);
   }
 
+  writeMasterAiStatus_(master, sourceRow, obj, status);
+  writeMasterRenewal_(master, sourceRow, obj);
+}
+
+function masterCellLocked_(range, allowedText) {
+  var formula = "";
+  try {
+    formula = String(range.getFormula() || "");
+  } catch (err) {
+    formula = "";
+  }
+  if (formula) return true;
+  var value = range.getValue();
+  if (value === "" || value == null) return false;
+  if (typeof value === "number") return true;
+  if (value instanceof Date) return true;
+  var text = String(value).trim();
+  if (!text) return false;
+  return !allowedText(text);
+}
+
+function isMasterStatusText_(text) {
+  return /^\d{4}\s+(입력완료|승인)$/.test(text) || text === "입력완료" || text === "승인";
+}
+
+function isRenewalChoiceText_(text) {
+  return text === RENEWAL_HOPE || text === RENEWAL_END;
+}
+
+function writeMasterAiStatus_(master, sourceRow, obj, status) {
   var aiHeader = String(master.getRange(1, 35).getValue() || "").trim();
   if (!aiHeader) {
     master.getRange(1, 35).setValue("인세보고상태");
     aiHeader = "인세보고상태";
   }
   if (aiHeader !== "인세보고상태" && aiHeader !== "인세웹상태") return;
+  var cell = master.getRange(sourceRow, 35);
+  if (masterCellLocked_(cell, isMasterStatusText_)) return;
   var year = String(obj.year || "").trim();
-  master.getRange(sourceRow, 35).setValue(year ? year + " " + status : status);
+  cell.setValue(year ? year + " " + status : status);
+}
+
+function writeMasterRenewal_(master, sourceRow, obj) {
+  var choice = normalizeRenewal_(obj["재계약여부"]);
+  if (!choice) return;
+  var ajHeader = String(master.getRange(1, 36).getValue() || "").trim();
+  if (!ajHeader) {
+    master.getRange(1, 36).setValue("재계약여부");
+    ajHeader = "재계약여부";
+  }
+  if (ajHeader !== "재계약여부") return;
+  var cell = master.getRange(sourceRow, 36);
+  if (masterCellLocked_(cell, isRenewalChoiceText_)) return;
+  cell.setValue(choice);
 }
 
 function nightlyTrigger_() {

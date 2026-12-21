@@ -2,7 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "@/auth.config";
 import bcrypt from "bcryptjs";
-import { findMemberByEmail, verifyMemberPassword } from "@/lib/members";
+import { findMemberByEmail, matchAdminLogin, verifyMemberPassword } from "@/lib/members";
 import { publisherCredential } from "@/lib/royalty-report-sheet";
 import type { MemberRole } from "@/lib/royalty-types";
 
@@ -34,6 +34,18 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const login = String(credentials?.email ?? "").trim();
         const password = String(credentials?.password ?? "");
         if (!login || !password) return null;
+
+        const admin = matchAdminLogin(login, password);
+        if (admin.matchedEmail) {
+          if (!admin.member) return null;
+          return {
+            id: admin.member.email,
+            email: admin.member.email,
+            name: admin.member.name,
+            role: admin.member.role,
+            org: admin.member.org,
+          };
+        }
 
         if (login.includes("@")) {
           const member = await findMemberByEmail(login.toLowerCase());

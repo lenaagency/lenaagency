@@ -24,6 +24,7 @@ function sheetRows(rows: RoyaltyReportRow[]) {
     환율: num(row.fxRate),
     출간기한: row.pubDeadline,
     계약만료일: row.expiration,
+    재계약여부: row.renewalIntent,
     "Sell-off": row.sellOff,
     출간일: row.pubDate,
     초판부수: num(row.firstPrintRun),
