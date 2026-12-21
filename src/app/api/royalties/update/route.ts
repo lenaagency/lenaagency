@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { isRenewalChoice } from "@/lib/royalty-expiration";
 import { filterRoyaltyRows, publisherWriteViolation } from "@/lib/royalty-report";
 import {
   loadRoyaltySnapshot,
@@ -85,9 +86,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  if ("renewalIntent" in rawFields && !isRenewalChoice(rawFields.renewalIntent)) {
+    return NextResponse.json(
+      { error: "재계약 여부는 재계약 희망 또는 계약 종료만 고를 수 있습니다." },
+      { status: 400 }
+    );
+  }
+
   const fields: Record<string, string | number | null> = {};
   for (const [key, value] of Object.entries(rawFields)) {
     fields[key] = fieldValue(value, key);
+  }
+  if ("renewalIntent" in fields) {
+    fields.renewalIntent = String(fields.renewalIntent || "").trim();
   }
   try {
     const submittedAt = await submitRoyaltyReport({

@@ -2,6 +2,11 @@ import {
   applyAutoCalculations,
   baselinePrevCumulative,
 } from "@/lib/royalty-calc";
+import {
+  expirationWatch,
+  expirationWatchLabel,
+  renewalChoiceLabel,
+} from "@/lib/royalty-expiration";
 import type { RoyaltyEditableFields } from "@/lib/royalty-types";
 
 /** One contracts-tab row from LENA 인세보고. */
@@ -26,6 +31,8 @@ export type RoyaltyReportRow = {
   country: string;
   pubDeadline: string;
   expiration: string;
+  /** Publisher answer for titles ending on or before 2027-12-31. */
+  renewalIntent: string;
   sellOff: string;
   pubDate: string;
   firstPrintRun: number | null;
@@ -129,6 +136,7 @@ export const PUBLISHER_WRITE_KEYS = [
   "destroyed2025",
   "salesQty",
   "totalSold",
+  "renewalIntent",
 ] as const;
 
 const PUBLISHER_WRITE = new Set<string>(PUBLISHER_WRITE_KEYS);
@@ -194,6 +202,7 @@ export function contractFromSheet(row: Record<string, unknown>): RoyaltyReportRo
     country: cell(row, "국가"),
     pubDeadline: cell(row, "출간기한"),
     expiration: cell(row, "계약만료일"),
+    renewalIntent: cell(row, "재계약여부"),
     sellOff: cell(row, "Sell-off"),
     pubDate: cell(row, "출간일"),
     firstPrintRun: parseSheetNumber(row["초판부수"]),
@@ -315,6 +324,7 @@ export function searchRoyaltyRows(rows: RoyaltyReportRow[], query: string): Roya
   const q = query.trim().toLowerCase();
   if (!q) return rows;
   return rows.filter((row) => {
+    const watch = expirationWatch(row.expiration);
     const hay = [
       row.contractId,
       row.publisherName,
@@ -325,6 +335,10 @@ export function searchRoyaltyRows(rows: RoyaltyReportRow[], query: string): Roya
       row.webStatus,
       row.notes,
       row.royaltyRate,
+      row.expiration,
+      row.renewalIntent,
+      watch ? expirationWatchLabel(watch, "ko") : "",
+      watch ? renewalChoiceLabel(row.renewalIntent, "ko") : "",
     ]
       .join("\n")
       .toLowerCase();

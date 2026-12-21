@@ -147,6 +147,18 @@ function adminFromEnv(): RoyaltyMember | null {
   };
 }
 
+/** Admin sign-in uses env credentials only and does not wait for the royalty sheet. */
+export function matchAdminLogin(
+  login: string,
+  password: string
+): { matchedEmail: boolean; member: RoyaltyMember | null } {
+  const admin = adminFromEnv();
+  const email = login.trim().toLowerCase();
+  if (!admin || email !== admin.email) return { matchedEmail: false, member: null };
+  if (admin.passwordPlain === password) return { matchedEmail: true, member: admin };
+  return { matchedEmail: true, member: null };
+}
+
 export function getMembersCsvUrl(): string | null {
   const full = process.env.GOOGLE_MEMBERS_CSV_URL?.trim();
   if (full) return full;

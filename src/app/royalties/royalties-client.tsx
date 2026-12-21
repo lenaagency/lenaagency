@@ -2,12 +2,19 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
-import Link from "@/components/LocaleLink";
 import { useLang } from "@/context/LangContext";
-import { formatRoyaltyBreakdown } from "@/lib/royalty-calc";
+import {
+  RENEWAL_END,
+  RENEWAL_HOPE,
+  expirationWatch,
+  expirationWatchLabel,
+  normalizeRenewalChoice,
+  renewalChoiceKind,
+  renewalChoiceLabel,
+  type ExpirationWatch,
+} from "@/lib/royalty-expiration";
 import {
   REPORT_FIELDS,
-  editionKind,
   liveSettlement,
   reportStatusKind,
   type RoyaltyIssue,
@@ -60,6 +67,88 @@ function royaltyRowKey(row: RoyaltyReportRow): string {
   return [row.sourceTab, row.sourceRow, row.contractId, row.format].filter(Boolean).join(":") || `${row.contractId}-${row.format}`;
 }
 
+function rowWatch(row: RoyaltyReportRow): ExpirationWatch | null {
+  return expirationWatch(row.expiration);
+}
+
+function RenewalBadges({
+  row,
+  lang,
+}: {
+  row: RoyaltyReportRow;
+  lang: string;
+}) {
+  const watch = rowWatch(row);
+  if (!watch) return null;
+  const locale = lang === "ko" ? "ko" : "en";
+  const renewal = renewalChoiceKind(row.renewalIntent);
+  return (
+    <span className="royalty-renewal-badges">
+      <span className={`royalty-expire-badge is-${watch.kind}`}>
+        {expirationWatchLabel(watch, locale)}
+      </span>
+      <span className={`royalty-renewal-badge is-${renewal}`}>
+        {renewalChoiceLabel(row.renewalIntent, locale)}
+      </span>
+    </span>
+  );
+}
+
+function RenewalCheckCard({
+  t,
+  lang,
+  watch,
+  value,
+  canEdit,
+  onChange,
+}: {
+  t: (en: string, ko: string) => string;
+  lang: string;
+  watch: ExpirationWatch;
+  value: string;
+  canEdit: boolean;
+  onChange: (next: string) => void;
+}) {
+  const locale = lang === "ko" ? "ko" : "en";
+  const selected = normalizeRenewalChoice(value);
+  const choose = (next: string) => {
+    if (!canEdit) return;
+    onChange(selected === next ? "" : next);
+  };
+  return (
+    <div className={`royalty-renewal-card is-${watch.kind}`}>
+      <div className="royalty-renewal-card-date">
+        <span>{t("Contract end date", "계약 만료일")}</span>
+        <strong>{watch.iso}</strong>
+        <span className={`royalty-expire-badge is-${watch.kind}`}>
+          {expirationWatchLabel(watch, locale)}
+        </span>
+      </div>
+      <div className="royalty-renewal-choices" role="group" aria-label={t("Renewal choice", "재계약 여부")}>
+        <span className="royalty-renewal-choice-label">{t("Renewal", "재계약 여부")}</span>
+        <button
+          type="button"
+          className={`royalty-renewal-choice ${selected === RENEWAL_HOPE ? "is-selected is-hope" : ""}`}
+          aria-pressed={selected === RENEWAL_HOPE}
+          disabled={!canEdit}
+          onClick={() => choose(RENEWAL_HOPE)}
+        >
+          {t("Wants to renew", "재계약 희망")}
+        </button>
+        <button
+          type="button"
+          className={`royalty-renewal-choice ${selected === RENEWAL_END ? "is-selected is-end" : ""}`}
+          aria-pressed={selected === RENEWAL_END}
+          disabled={!canEdit}
+          onClick={() => choose(RENEWAL_END)}
+        >
+          {t("End the contract", "계약 종료")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PublisherReport({
   t,
   data,
@@ -76,13 +165,13 @@ function PublisherReport({
   saveRow,
   saving,
   load,
-  readOnly,
   loading,
   notice,
   adminMode,
   embedded,
   picked,
   onPick,
+  headerName,
 }: {
   t: (en: string, ko: string) => string;
   data: ApiResponse | null;
@@ -99,57 +188,33 @@ function PublisherReport({
   saveRow: (row: RoyaltyReportRow) => void;
   saving: string;
   load: (fresh?: boolean) => Promise<void>;
-  readOnly?: boolean;
   loading?: boolean;
   notice?: string;
   adminMode?: boolean;
   embedded?: boolean;
   picked?: Record<string, boolean>;
   onPick?: (sourceRow: string, checked: boolean) => void;
+  headerName?: string;
 }) {
   const { lang } = useLang();
-  const canEdit = !readOnly;
-  const [kind, setKind] = useState<"all" | "single" | "set">("all");
+  const canEdit = true;
+  const shownName = headerName || data?.user.name || data?.user.email || "—";
   const editingRow = filtered.find((row) => royaltyRowKey(row) === editing);
   const counts = useMemo(() => {
-    let single = 0;
-    let set = 0;
     let missing = 0;
     let submitted = 0;
     let approved = 0;
     for (const row of filtered) {
-      if (editionKind(row) === "set") set += 1;
-      else single += 1;
       const status = reportStatusKind(row.webStatus);
       if (status === "approved") approved += 1;
       else if (status === "submitted") submitted += 1;
       else missing += 1;
     }
-    return { single, set, missing, submitted, approved, total: filtered.length };
+    return { missing, submitted, approved, total: filtered.length };
   }, [filtered]);
-  const visible = filtered.filter((row) => kind === "all" || editionKind(row) === kind);
+  const visible = filtered;
   const live = editingRow ? liveSettlement(editingRow, draft) : null;
-  const breakdown =
-    editingRow && live
-      ? formatRoyaltyBreakdown(
-          {
-            title: `${editingRow.title} ${editingRow.format}`,
-            royaltyRate: draft.royaltyRate || editingRow.royaltyRate,
-            retailPrice: draft.listPrice
-              ? Number(String(draft.listPrice).replace(/,/g, ""))
-              : editingRow.listPrice,
-            ebookNetReceipts: draft.netReceipts
-              ? Number(String(draft.netReceipts).replace(/,/g, ""))
-              : editingRow.netReceipts,
-            salesQty: live.salesQty,
-            prevCumulativeBase:
-              editingRow.totalSold == null && editingRow.salesQty == null
-                ? 0
-                : Math.max(0, (editingRow.totalSold ?? 0) - (editingRow.salesQty ?? 0)),
-          },
-          lang === "ko" ? "ko" : "en"
-        )
-      : null;
+  const editingWatch = editingRow ? rowWatch(editingRow) : null;
   const progress = counts.total
     ? Math.round(((counts.submitted + counts.approved) / counts.total) * 100)
     : 0;
@@ -161,17 +226,11 @@ function PublisherReport({
         <div className="section-head royalty-head">
           <div>
             <h2>{t(`${year} royalty report`, `${year}년 인세보고`)}</h2>
-            <p>
-              {t(
-                "Single titles and box sets are listed separately. Open a row, enter print, giveaway/destroy, and sales, then submit once.",
-                "단권과 세트를 나눠 보여 드립니다. 행을 누른 뒤 인쇄·증정/파기·판매부수를 입력하고 한 번에 제출하세요."
-              )}
-            </p>
           </div>
           <div className="royalty-user-bar">
             <div className="royalty-user-meta">
-              <strong>{data?.user.name || data?.user.email}</strong>
-              <span>{t(`Publisher · ${data?.user.name || "—"}`, `출판사 · ${data?.user.name || "—"}`)}</span>
+              <strong>{shownName}</strong>
+              <span>{t(`Publisher · ${shownName}`, `출판사 · ${shownName}`)}</span>
             </div>
             <button type="button" className="btn btn-ghost" onClick={() => signOut({ callbackUrl: "/" })}>
               {t("Sign out", "로그아웃")}
@@ -184,14 +243,6 @@ function PublisherReport({
           <div className="royalty-summary-card">
             <span>{t("All", "전체")}</span>
             <strong>{data ? counts.total : "—"}</strong>
-          </div>
-          <div className="royalty-summary-card">
-            <span>{t("Single", "단권")}</span>
-            <strong>{data ? counts.single : "—"}</strong>
-          </div>
-          <div className="royalty-summary-card">
-            <span>{t("Box set", "세트")}</span>
-            <strong>{data ? counts.set : "—"}</strong>
           </div>
           <div className="royalty-summary-card">
             <span>{t("Not entered", "미입력")}</span>
@@ -217,25 +268,6 @@ function PublisherReport({
         </p>
 
         <div className="royalty-toolbar">
-          <div className="royalty-filters" role="group" aria-label={t("Edition filter", "판형 필터")}>
-            {(
-              [
-                ["all", t("All", "전체")],
-                ["single", t("Single", "단권")],
-                ["set", t("Box set", "세트")],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={kind === id ? "btn btn-primary" : "btn btn-secondary"}
-                aria-pressed={kind === id}
-                onClick={() => setKind(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
           <input
             className="royalty-search"
             type="search"
@@ -267,11 +299,7 @@ function PublisherReport({
 
         {loading && !data ? (
           <p className="royalty-muted">{t("Loading…", "불러오는 중…")}</p>
-        ) : data?.source === "google_sheets" && !error ? (
-          <p className="royalty-source-ok">
-            {t("Submitted figures are saved for LENA to review.", "제출한 수치는 레나가 확인할 수 있도록 저장됩니다.")}
-          </p>
-        ) : (
+        ) : data?.source === "google_sheets" && !error ? null : (
           <p className="royalty-banner">
             {error || t("No contract data loaded.", "계약 데이터가 없습니다.")}
           </p>
@@ -320,7 +348,6 @@ function PublisherReport({
               ) : (
                 visible.map((row) => {
                   const main = listTitle(row);
-                  const edition = editionKind(row);
                   const status = reportStatusKind(row.webStatus);
                   return (
                     <tr
@@ -330,9 +357,6 @@ function PublisherReport({
                     >
                       <td className="cell-title">
                         <div className="royalty-title-cell">
-                          <span className={`royalty-kind-badge ${edition === "set" ? "is-set" : "is-single"}`}>
-                            {edition === "set" ? t("Box set", "세트") : t("Single", "단권")}
-                          </span>
                           <strong title={row.title}>{main}</strong>
                           {main !== row.title ? (
                             <span className="royalty-sub" title={row.title}>
@@ -345,6 +369,7 @@ function PublisherReport({
                           {row.rightsHolder ? (
                             <span className="royalty-sub">{row.rightsHolder}</span>
                           ) : null}
+                          <RenewalBadges row={row} lang={lang} />
                         </div>
                       </td>
                       <td className="cell-rate" data-label={t("Royalty rate", "인세율")}>
@@ -389,13 +414,6 @@ function PublisherReport({
           </table>
         </div>
 
-        <p className="form-note" style={{ marginTop: 20 }}>
-          {t(
-            "Previous-year stock and the remaining advance come from the contract sheet. Submit marks the title as entered. ",
-            "전년도 재고와 선인세 잔여는 계약 시트 기준입니다. 제출하면 입력완료로 표시됩니다. "
-          )}
-          <Link href="/contact">{t("Contact LENA", "레나 문의")}</Link>
-        </p>
       </div>
 
       {editingRow && live ? (
@@ -409,9 +427,6 @@ function PublisherReport({
           <div className="royalty-modal" role="dialog" aria-modal="true" aria-labelledby="royalty-edit-title">
             <div className="royalty-modal-head">
               <div id="royalty-edit-title" className="royalty-title-head-block royalty-title-head-in-modal">
-                <span className={`royalty-kind-badge ${editionKind(editingRow) === "set" ? "is-set" : "is-single"}`}>
-                  {editionKind(editingRow) === "set" ? t("Box set", "세트") : t("Single", "단권")}
-                </span>
                 <div className="royalty-title-head-value">{listTitle(editingRow)}</div>
                 {listTitle(editingRow) !== editingRow.title.replace(/\s*\[[^\]]+\]\s*$/, "").trim() ? (
                   <div className="royalty-title-head-value is-original">
@@ -428,16 +443,18 @@ function PublisherReport({
               <span className={`royalty-status-badge is-${reportStatusKind(editingRow.webStatus)}`}>
                 {statusText(editingRow.webStatus, t)}
               </span>
-              {canEdit ? (
-                <span className="royalty-muted">
-                  {t("Submitting marks this title as entered.", "제출하면 입력완료로 바뀝니다.")}
-                </span>
-              ) : (
-                <span className="royalty-muted">
-                  {t("Read-only preview of this publisher.", "출판사 화면 미리보기 (조회 전용)")}
-                </span>
-              )}
             </div>
+
+            {editingWatch ? (
+              <RenewalCheckCard
+                t={t}
+                lang={lang}
+                watch={editingWatch}
+                value={draft.renewalIntent ?? editingRow?.renewalIntent ?? ""}
+                canEdit={canEdit}
+                onChange={(next) => setDraft({ ...draft, renewalIntent: next })}
+              />
+            ) : null}
 
             <div className="royalty-keyfacts">
               <div>
@@ -445,11 +462,11 @@ function PublisherReport({
                 <strong>{editingRow.royaltyRate || "—"}</strong>
               </div>
               <div>
-                <span>{t("Previous stock (Z)", "전년도 재고 (Z)")}</span>
+                <span>{t("Previous stock", "전년도 재고")}</span>
                 <strong>{copies(editingRow.prevStock)}</strong>
               </div>
               <div>
-                <span>{t("Advance left (AG)", "선인세 잔여 (AG)")}</span>
+                <span>{t("Advance left", "선인세 잔여")}</span>
                 <strong>{money(editingRow.remainingAdvance)}</strong>
               </div>
               <div>
@@ -457,13 +474,6 @@ function PublisherReport({
                 <strong>{money(editingRow.listPrice)}</strong>
               </div>
             </div>
-
-            {canEdit ? (
-              <div className="royalty-field-legend">
-                <span className="royalty-legend-member">{t("Enter these three", "이 세 칸만 입력")}</span>
-                <span className="royalty-legend-auto">{t("Calculated as you type", "입력하면 바로 계산")}</span>
-              </div>
-            ) : null}
 
             <div className="royalty-entry-grid">
               {(
@@ -474,10 +484,7 @@ function PublisherReport({
                 ] as const
               ).map(([key, label]) => (
                 <div className="form-row royalty-field-member" key={key}>
-                  <label htmlFor={`pub-${key}`}>
-                    {label}
-                    {canEdit ? <span className="royalty-field-tag member-tag">{t("input", "입력")}</span> : null}
-                  </label>
+                  <label htmlFor={`pub-${key}`}>{label}</label>
                   <input
                     id={`pub-${key}`}
                     type="number"
@@ -492,11 +499,6 @@ function PublisherReport({
                 </div>
               ))}
             </div>
-            {canEdit ? (
-              <p className="royalty-calc-hint" style={{ marginTop: 8 }}>
-                {t("If there were none, enter 0.", "없으면 0을 입력하세요.")}
-              </p>
-            ) : null}
 
             <div className="royalty-live" aria-live="polite">
               <div>
@@ -516,23 +518,6 @@ function PublisherReport({
                 <strong>{live.extraRoyalty == null ? "—" : money(live.extraRoyalty)}</strong>
               </div>
             </div>
-
-            {breakdown ? (
-              <p className="royalty-calc-breakdown" role="status">
-                <strong>{t("Royalty breakdown", "인세 구간 계산")}</strong>
-                {": "}
-                {breakdown}
-              </p>
-            ) : null}
-
-            {canEdit ? (
-              <p className="royalty-calc-hint">
-                {t(
-                  "Stock = previous stock + printed − giveaway/destroyed − sales. Additional royalty is this year's royalty minus the remaining advance, and not below zero.",
-                  "당기 재고 = 전년도 재고 + 인쇄 − 증정/파기 − 판매. 추가인세는 해당년도 인세에서 선인세 잔여를 뺀 금액이며 0보다 작지 않습니다."
-                )}
-              </p>
-            ) : null}
 
             <div className="royalty-modal-actions">
               <button type="button" className="btn btn-ghost" onClick={closeEditor}>
@@ -562,10 +547,7 @@ function PublisherReport({
                 ] as const
               ).map(([key, label, inputKind]) => (
                 <div className="form-row royalty-field-member" key={key}>
-                  <label htmlFor={`pub-${key}`}>
-                    {label}
-                    {canEdit ? <span className="royalty-field-tag member-tag">{t("input", "입력")}</span> : null}
-                  </label>
+                  <label htmlFor={`pub-${key}`}>{label}</label>
                   <input
                     id={`pub-${key}`}
                     type={inputKind === "number" ? "number" : "text"}
@@ -602,6 +584,10 @@ function PublisherReport({
                 <div>
                   <dt>{t("Cumulative sales", "누적 판매")}</dt>
                   <dd>{copies(live.totalSold)}</dd>
+                </div>
+                <div>
+                  <dt>{t("Contract end date", "계약 만료일")}</dt>
+                  <dd>{editingRow.expiration || "—"}</dd>
                 </div>
               </dl>
             </details>
@@ -677,8 +663,9 @@ export default function RoyaltiesClient({
     const q = query.trim().toLowerCase();
     const rows = data?.contracts || [];
     if (!q) return rows;
-    return rows.filter((row) =>
-      [
+    return rows.filter((row) => {
+      const watch = expirationWatch(row.expiration);
+      return [
         row.contractId,
         row.publisherName,
         row.rightsHolder,
@@ -688,11 +675,15 @@ export default function RoyaltiesClient({
         row.webStatus,
         row.notes,
         row.royaltyRate,
+        row.expiration,
+        row.renewalIntent,
+        watch ? expirationWatchLabel(watch, "ko") : "",
+        watch ? renewalChoiceLabel(row.renewalIntent, "ko") : "",
       ]
         .join("\n")
         .toLowerCase()
-        .includes(q)
-    );
+        .includes(q);
+    });
   }, [data, query]);
 
   const warnings = (data?.contracts || []).filter((row) => row.advanceWarning);
@@ -706,6 +697,7 @@ export default function RoyaltiesClient({
     }
     next.reportComplete =
       row.webStatus === "입력완료" || row.webStatus === "승인" ? "complete" : "incomplete";
+    next.renewalIntent = normalizeRenewalChoice(row.renewalIntent);
     setDraft(next);
     setEditing(key);
   }
@@ -719,7 +711,7 @@ export default function RoyaltiesClient({
     const live = liveSettlement(row, draft);
     const blank = ["printed", "destroyed", "salesQty"].some((field) => !(draft[field] || "").trim());
     if (blank) {
-      setError(t("Enter print, giveaway/destroyed, and sales. Use 0 if none.", "인쇄·증정/파기·판매부수를 입력해 주세요. 없으면 0입니다."));
+      setError(t("Enter print, giveaway/destroyed, and sales.", "인쇄·증정/파기·판매부수를 입력해 주세요."));
       setSaving("");
       return;
     }
@@ -738,6 +730,9 @@ export default function RoyaltiesClient({
     putNumber("destroyed2025", "destroyed");
     putNumber("salesQty", "salesQty");
     if (live.totalSold != null) fields.totalSold = live.totalSold;
+    if (rowWatch(row)) {
+      fields.renewalIntent = normalizeRenewalChoice(draft.renewalIntent);
+    }
     try {
       const res = await fetch("/api/royalties/update", {
         method: "POST",
@@ -777,6 +772,9 @@ export default function RoyaltiesClient({
                   stock: live.stock,
                   royaltyAmount: live.royaltyAmount,
                   groupExtraRoyalty: live.extraRoyalty,
+                  renewalIntent: rowWatch(row)
+                    ? normalizeRenewalChoice(draft.renewalIntent)
+                    : item.renewalIntent,
                 }
               : item
           ),
@@ -808,6 +806,9 @@ export default function RoyaltiesClient({
     await load(true);
   }
 
+  const previewPublisher = (data?.publishers || []).find(
+    (item) => item.publisherId === previewPublisherId
+  );
   const previewRows = previewPublisherId
     ? filtered.filter((row) => row.publisherId === previewPublisherId)
     : filtered;
@@ -830,58 +831,42 @@ export default function RoyaltiesClient({
     </label>
   );
 
+  const publisherScreen = (rows: RoyaltyReportRow[], name?: string) => (
+    <PublisherReport
+      loading={loading}
+      t={t}
+      data={data}
+      error={error}
+      query={query}
+      setQuery={setQuery}
+      filtered={rows}
+      year={year}
+      editing={editing}
+      draft={draft}
+      setDraft={setDraft}
+      openEditor={openEditor}
+      closeEditor={closeEditor}
+      saveRow={saveRow}
+      saving={saving}
+      load={load}
+      notice={notice}
+      headerName={name}
+    />
+  );
+
   if (role === "admin" && previewPublisherId) {
     return (
       <>
         <div className="container" style={{ paddingTop: 24 }}>
           <div className="royalty-toolbar">{previewPicker}</div>
         </div>
-        <PublisherReport
-          t={t}
-          data={data}
-          error={error}
-          query={query}
-          setQuery={setQuery}
-          filtered={previewRows}
-          year={year}
-          editing={editing}
-          draft={draft}
-          setDraft={setDraft}
-          openEditor={openEditor}
-          closeEditor={closeEditor}
-          saveRow={saveRow}
-          saving={saving}
-          load={load}
-          readOnly
-          loading={loading}
-          notice={notice}
-        />
+        {publisherScreen(previewRows, previewPublisher?.name || previewPublisherId)}
       </>
     );
   }
 
   if (role !== "admin") {
-    return (
-      <PublisherReport
-        loading={loading}
-        t={t}
-        data={data}
-        error={error}
-        query={query}
-        setQuery={setQuery}
-        filtered={filtered}
-        year={year}
-        editing={editing}
-        draft={draft}
-        setDraft={setDraft}
-        openEditor={openEditor}
-        closeEditor={closeEditor}
-        saveRow={saveRow}
-        saving={saving}
-        load={load}
-        notice={notice}
-      />
-    );
+    return publisherScreen(filtered, data?.user.name || session?.user?.name || undefined);
   }
 
   return (
@@ -891,12 +876,6 @@ export default function RoyaltiesClient({
         <div className="section-head royalty-head">
           <div>
             <h2>{t("Royalty reports", "인세보고")}</h2>
-            <p>
-              {t(
-                "Each publisher sees only the contracts for their issued ID.",
-                "출판사는 발급된 아이디의 계약만 봅니다."
-              )}
-            </p>
           </div>
           <div className="royalty-user-bar">
             <div className="royalty-user-meta">
