@@ -2624,43 +2624,6 @@ a.tag-link:hover {
   grid-column: 1 / -1;
 }
 
-.royalty-field-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 12px;
-  font-size: 0.78rem;
-}
-
-.royalty-legend-member,
-.royalty-legend-auto,
-.royalty-legend-sheet {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-
-.royalty-legend-member {
-  background: #fff4e5;
-  color: #9a5b00;
-  border: 1px solid #f0c36d;
-}
-
-.royalty-legend-auto {
-  background: #eef6f0;
-  color: #2d6a3e;
-  border: 1px solid #b7d9c0;
-}
-
-.royalty-legend-sheet {
-  background: #f0eeeb;
-  color: #6a635c;
-  border: 1px solid #d4cec6;
-}
-
 /* Member-filled fields — warm highlight */
 .royalty-field-member {
   background: #fff8ee;
