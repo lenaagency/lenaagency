@@ -56,6 +56,10 @@ function copies(value: number | null): string {
   return value.toLocaleString("ko-KR");
 }
 
+function royaltyRowKey(row: RoyaltyReportRow): string {
+  return [row.sourceTab, row.sourceRow, row.contractId, row.format].filter(Boolean).join(":") || `${row.contractId}-${row.format}`;
+}
+
 function PublisherReport({
   t,
   data,
@@ -106,9 +110,7 @@ function PublisherReport({
   const { lang } = useLang();
   const canEdit = !readOnly;
   const [kind, setKind] = useState<"all" | "single" | "set">("all");
-  const editingRow = filtered.find(
-    (row) => (row.sourceRow || `${row.contractId}-${row.format}`) === editing
-  );
+  const editingRow = filtered.find((row) => royaltyRowKey(row) === editing);
   const counts = useMemo(() => {
     let single = 0;
     let set = 0;
@@ -322,7 +324,7 @@ function PublisherReport({
                   const status = reportStatusKind(row.webStatus);
                   return (
                     <tr
-                      key={row.sourceRow || row.contractId}
+                      key={royaltyRowKey(row)}
                       className="royalty-row-click"
                       onClick={() => openEditor(row)}
                     >
@@ -696,7 +698,7 @@ export default function RoyaltiesClient({
   const warnings = (data?.contracts || []).filter((row) => row.advanceWarning);
 
   function openEditor(row: RoyaltyReportRow) {
-    const key = row.sourceRow || `${row.contractId}-${row.format}`;
+    const key = royaltyRowKey(row);
     const next: Record<string, string> = {};
     for (const field of REPORT_FIELDS) {
       const value = (row as unknown as Record<string, unknown>)[field.key];
@@ -709,7 +711,7 @@ export default function RoyaltiesClient({
   }
 
   async function saveRow(row: RoyaltyReportRow) {
-    const key = row.sourceRow || `${row.contractId}-${row.format}`;
+    const key = royaltyRowKey(row);
     setSaving(key);
     setError("");
     setNotice("");
