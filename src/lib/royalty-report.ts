@@ -318,6 +318,7 @@ export function searchRoyaltyRows(rows: RoyaltyReportRow[], query: string): Roya
     const hay = [
       row.contractId,
       row.publisherName,
+      row.rightsHolder,
       row.title,
       row.format,
       row.advanceGroupId,
