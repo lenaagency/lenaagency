@@ -2374,6 +2374,11 @@ a.tag-link:hover {
   padding-right: 6px;
 }
 
+.royalty-table-list .cell-status input[type="checkbox"] {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
 .royalty-table-list .royalty-edit-btn {
   width: 100%;
   max-width: 88px;
