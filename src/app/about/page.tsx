@@ -55,7 +55,7 @@ export default function AboutPage() {
               <div className="brand">
                 LENA <span>Agency</span>
               </div>
-              <div className="brand-ko">레나에이전시</div>
+              {isKo ? <div className="brand-ko">레나에이전시</div> : null}
               <div className="info-row">
                 <strong>{t("Based in", "거점")}</strong>
                 <span>{t("Seoul, Korea", "서울, 한국")}</span>

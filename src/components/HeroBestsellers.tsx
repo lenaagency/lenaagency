@@ -1,6 +1,7 @@
 "use client";
 
 import { useLang } from "@/context/LangContext";
+import { normalizeCoverUrl } from "@/lib/cover-url";
 import type { ImportHighlight } from "@/lib/types";
 
 type Props = {
@@ -8,57 +9,65 @@ type Props = {
 };
 
 /**
- * Same five titles as the multipanel, fan layout.
- * Left → right: #3 #4 | #1 (main) | #10 #6
+ * Mockup order, left → center → right:
+ * Don't Believe Everything You Think · 모든 삶은 흐른다 · A Cloud a Day
  */
-const FAN_RANKS = [3, 4, 1, 10, 6] as const;
+const SHOWCASE_IDS = [
+  "best-03-don-t-believe-everything-you",
+  "best-01-petite-philosophie-de-la-mer",
+  "best-10-a-cloud-a-day",
+] as const;
 
-/**
- * Hero cover fan — full covers, mild arc, #1 featured center.
- */
+const SLOT_CLASS = ["book-left", "book-center", "book-right"] as const;
+
 export function HeroBestsellers({ books }: Props) {
   const { t } = useLang();
 
-  const items = FAN_RANKS.flatMap((rank, index) => {
-    const book = books[rank - 1];
-    if (!book?.cover) return [];
-    return [{ book, rank, index }];
+  const items = SHOWCASE_IDS.flatMap((id, index) => {
+    const book = books.find((b) => b.id === id);
+    const cover = normalizeCoverUrl(book?.cover);
+    if (!book || !cover) return [];
+    return [{ book, cover, index }];
   });
 
   if (!items.length) return null;
 
   return (
-    <div className="hero-visual hero-fan">
-      <ul
-        className="hero-fan-stage"
-        aria-label={t("Bestsellers", "베스트셀러")}
-      >
-        {items.map(({ book, rank, index }) => {
+    <aside
+      className="archive-frame"
+      aria-label={t("Featured editions", "대표 도서")}
+    >
+      <p className="archive-kicker">
+        {t("CURATED ARCHIVE · SEOUL ↔ WORLD", "큐레이티드 아카이브 · 서울 ↔ 세계")}
+      </p>
+      <div className="archive-stage">
+        {items.map(({ book, cover, index }) => {
           const title = t(book.title, book.titleKo);
-          const isMain = rank === 1;
           return (
-            <li
+            <article
               key={book.id}
-              className={`hero-fan-book hero-fan-book--${index}${
-                isMain ? " hero-fan-book--main" : ""
-              }`}
+              className={`book ${SLOT_CLASS[index] ?? ""}`}
               title={title}
             >
+              <span className="book-spine" aria-hidden="true" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={book.cover}
+                className="book-cover-img"
+                src={cover}
                 alt={title}
-                className="hero-fan-img"
-                loading={isMain || index < 3 ? "eager" : "lazy"}
+                loading={index === 1 ? "eager" : "lazy"}
                 decoding="async"
               />
-              <span className="sr-only">
-                #{rank} {title}
-              </span>
-            </li>
+            </article>
           );
         })}
-      </ul>
-    </div>
+      </div>
+      <div className="archive-caption">
+        <span>
+          {t("Featured Korean Editions", "한국 대표 출간작")}
+        </span>
+        <span>Frankfurt · London · Bologna · Seoul</span>
+      </div>
+    </aside>
   );
 }

@@ -9,6 +9,7 @@ import { normalizeCoverUrl } from "@/lib/cover-url";
 import { authorHref, bookAuthors } from "@/lib/export-authors";
 import { RichText, plainText } from "@/components/RichText";
 import { formatPubDate } from "@/lib/pub-date";
+import { publisherLabel } from "@/lib/publisher-en";
 
 type Badge = "export" | "import" | "none";
 
@@ -190,10 +191,11 @@ export function ImportCard({
   book: ImportHighlight;
   rank?: number;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const title = t(book.title, book.titleKo);
   const pub = formatPubDate(book.pubYear, book.pubMonth);
   const year = pub ? ` · ${pub}` : "";
+  const publisher = publisherLabel(book.koreanPublisher, lang);
 
   return (
     <div className="title-card import-card">
@@ -202,7 +204,7 @@ export function ImportCard({
         author={book.author}
         colors={book.colors}
         cover={book.cover}
-        genre={book.koreanPublisher}
+        genre={publisher}
         badge="import"
         rank={rank}
       />
@@ -210,7 +212,7 @@ export function ImportCard({
         <h3>{title}</h3>
         <div className="author">{book.author || ""}</div>
         <div className="rights-line">
-          {book.koreanPublisher || ""}
+          {publisher}
           {year}
         </div>
       </div>

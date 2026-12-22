@@ -1,23 +1,43 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { isKoreanPath, localeAlternates, SITE_ORIGIN } from "@/lib/locale-path";
-import { DM_Sans, Fraunces } from "next/font/google";
+import {
+  Cormorant_Garamond,
+  Inter,
+  Noto_Sans_KR,
+  Noto_Serif_KR,
+} from "next/font/google";
 import { LangProvider } from "@/context/LangContext";
 import AuthSessionProvider from "@/components/AuthSessionProvider";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import "./globals.css";
 
-const dmSans = DM_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-dm",
+  variable: "--font-inter",
   display: "swap",
 });
 
-const fraunces = Fraunces({
+const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
-  variable: "--font-fraunces",
-  weight: ["500", "600"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-cormorant",
+  display: "swap",
+});
+
+const notoSans = Noto_Sans_KR({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-sans",
+  display: "swap",
+});
+
+const notoSerif = Noto_Serif_KR({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-noto-serif",
   display: "swap",
 });
 
@@ -50,7 +70,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#faf8f5",
+  themeColor: "#faf9f7",
 };
 
 export default async function RootLayout({
@@ -63,14 +83,17 @@ export default async function RootLayout({
   return (
     <html
       lang={lang}
-      className={`${dmSans.variable} ${fraunces.variable}`}
+      className={`${inter.variable} ${cormorant.variable} ${notoSans.variable} ${notoSerif.variable}`}
       data-scroll-behavior="smooth"
     >
       <body>
         <AuthSessionProvider>
           <LangProvider>
+            <a className="skip-link" href="#main">
+              {lang === "ko" ? "본문으로 건너뛰기" : "Skip to content"}
+            </a>
             <Header />
-            <main>{children}</main>
+            <main id="main">{children}</main>
             <Footer />
           </LangProvider>
         </AuthSessionProvider>

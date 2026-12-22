@@ -11,7 +11,7 @@ import { getAuthorProfile } from "@/lib/export-authors";
 export default function ExportAuthorPage() {
   const params = useParams();
   const slug = decodeURIComponent(String(params.slug || ""));
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { titles: exportTitles, loading } = useExportTitles();
   const profile = getAuthorProfile(exportTitles, slug);
 
@@ -59,10 +59,11 @@ export default function ExportAuthorPage() {
         <header className="author-header">
           <p className="author-kicker">{t("Author", "저자")}</p>
           <h1>{displayName}</h1>
-          {profile.nameEn && profile.name && profile.nameEn !== profile.name ? (
-            <p className="author-alt-name">
-              {t(profile.name, profile.nameEn)}
-            </p>
+          {lang === "ko" &&
+          profile.nameEn &&
+          profile.name &&
+          profile.nameEn !== profile.name ? (
+            <p className="author-alt-name">{profile.nameEn}</p>
           ) : null}
           <p className="author-header-meta">
             {t(

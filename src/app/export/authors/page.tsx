@@ -7,7 +7,7 @@ import { listAuthorProfiles } from "@/lib/export-authors";
 import { plainText } from "@/components/RichText";
 
 export default function ExportAuthorsIndexPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { titles: exportTitles, loading } = useExportTitles();
   const authors = listAuthorProfiles(exportTitles);
 
@@ -44,7 +44,9 @@ export default function ExportAuthorsIndexPage() {
             const name = t(a.nameEn || a.name, a.name);
             const alt =
               a.nameEn && a.name && a.nameEn !== a.name
-                ? t(a.name, a.nameEn)
+                ? lang === "ko"
+                  ? a.nameEn
+                  : ""
                 : "";
             const bioPreview = plainText(
               t(a.bio || "", a.bioKo || "")
