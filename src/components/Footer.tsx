@@ -24,7 +24,7 @@ export default function Footer() {
           </p>
           <p>
             {t(
-              "레나에이전시 · Based in Seoul, Korea. International literary & foreign rights agency.",
+              "Based in Seoul, Korea. International literary & foreign rights agency.",
               "레나에이전시 · 서울. 해외저작권 에이전시."
             )}
           </p>
@@ -77,7 +77,11 @@ export default function Footer() {
         </div>
       </div>
       <div className="wrap footer-base">
-        <p>© {year} LENA Agency · 레나에이전시. All rights reserved.</p>
+        <p>
+          {lang === "ko"
+            ? `© ${year} LENA Agency · 레나에이전시. All rights reserved.`
+            : `© ${year} LENA Agency. All rights reserved.`}
+        </p>
         <p>Seoul, Korea · KO / EN</p>
       </div>
     </footer>

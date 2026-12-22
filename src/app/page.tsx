@@ -55,7 +55,7 @@ function HomeExportCard({ book }: { book: ExportTitle }) {
       <h3 className="book-en">
         <Link href={`/export/${book.id}`}>{titleEn}</Link>
       </h3>
-      {titleKo ? <p className="book-ko">{titleKo}</p> : null}
+      {lang === "ko" && titleKo ? <p className="book-ko">{titleKo}</p> : null}
       {meta ? <p className="book-meta">{meta}</p> : null}
       <Link className="rights-link" href={`/export/${book.id}`}>
         {t("Request Rights Guide →", "라이츠 가이드 요청 →")}
@@ -69,7 +69,6 @@ export default function HomePage() {
   const { titles, loading } = useExportTitles();
   const featured = titles.filter((book) => Boolean(book.cover)).slice(0, HOME_COVER_COUNT);
   const imports = LENA.importHighlights as ImportHighlight[];
-  const isKo = lang === "ko";
 
   return (
     <>
@@ -95,11 +94,6 @@ export default function HomePage() {
                 "탁월한 아이디어를 한국과 세계 출판사 사이에 전합니다. 25년 이상의 해외저작권 에이전시 경력."
               )}
             </p>
-            {!isKo ? (
-              <p className="hero-lead-ko">
-                25년 경력의 서울 기반 해외저작권 에이전시 · 탁월한 책과 아이디어를 세계에 전합니다.
-              </p>
-            ) : null}
             <div className="hero-actions">
               <Link className="btn btn-primary" href="/export">
                 {t("Explore Rights Catalog", "수출 목록 보기")}
@@ -120,21 +114,27 @@ export default function HomePage() {
               25<span className="stat-accent">+</span>
             </p>
             <p className="stat-label">{t("Years of Experience", "에이전트 경력")}</p>
-            <p className="stat-note">{t("해외저작권 에이전트 경력", "해외저작권 에이전트 경력")}</p>
+            <p className="stat-note">
+              {t("Overseas rights representation", "해외저작권 에이전트 경력")}
+            </p>
           </article>
           <article className="stat">
             <p className="stat-value">
               1,000<span className="stat-accent">+</span>
             </p>
             <p className="stat-label">{t("Contracts Managed", "관리 계약")}</p>
-            <p className="stat-note">{t("누적 저작권 계약 관리", "누적 저작권 계약 관리")}</p>
+            <p className="stat-note">
+              {t("Cumulative rights contracts", "누적 저작권 계약 관리")}
+            </p>
           </article>
           <article className="stat">
             <p className="stat-value">
               200<span className="stat-accent">+</span>
             </p>
             <p className="stat-label">{t("Publishing Partners", "출판 파트너")}</p>
-            <p className="stat-note">{t("국내외 파트너 출판사", "국내외 파트너 출판사")}</p>
+            <p className="stat-note">
+              {t("Domestic and overseas publishers", "국내외 파트너 출판사")}
+            </p>
           </article>
           <article className="stat">
             <p className="stat-value">
@@ -143,7 +143,9 @@ export default function HomePage() {
             <p className="stat-label">
               {t("Trade, Illustrated & Children's", "단행본·일러스트·아동")}
             </p>
-            <p className="stat-note">{t("수입 · 수출 · 공동제작 · IP", "수입 · 수출 · 공동제작 · IP")}</p>
+            <p className="stat-note">
+              {t("Import · export · co-production · IP", "수입 · 수출 · 공동제작 · IP")}
+            </p>
           </article>
         </div>
       </section>
@@ -153,7 +155,7 @@ export default function HomePage() {
           <div className="section-head">
             <div>
               <p className="section-kicker">
-                {t("TITLES FOR FOREIGN RIGHTS · 한국 저작물 수출", "한국 저작물 수출")}
+                {t("TITLES FOR FOREIGN RIGHTS", "한국 저작물 수출")}
               </p>
               <h2 className="section-title">
                 {t(
@@ -197,7 +199,7 @@ export default function HomePage() {
           <div className="section-head">
             <div>
               <p className="section-kicker">
-                {t("WHAT WE DO · 전문 영역", "전문 영역")}
+                {t("WHAT WE DO", "전문 영역")}
               </p>
               <h2 className="section-title">
                 {t(

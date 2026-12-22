@@ -18,6 +18,7 @@ const NAV = [
 export default function Header() {
   const pathname = stripLocale(usePathname() || "/");
   const { lang, setLang, t } = useLang();
+  const isKo = lang === "ko";
   const [open, setOpen] = useState(false);
 
   const isActive = (key: string, href: string) => {
@@ -32,12 +33,16 @@ export default function Header() {
   return (
     <header className={`site-header${open ? " is-open" : ""}`} id="top">
       <div className="wrap header-inner">
-        <Link className="brand" href="/" aria-label="LENA Agency / 레나에이전시">
+        <Link
+          className="brand"
+          href="/"
+          aria-label={isKo ? "LENA Agency / 레나에이전시" : "LENA Agency"}
+        >
           <span className="brand-line">
             <span className="brand-lena">LENA</span>
             <span className="brand-agency">Agency</span>
           </span>
-          <span className="brand-ko">레나에이전시</span>
+          {isKo ? <span className="brand-ko">레나에이전시</span> : null}
         </Link>
 
         <nav className="nav" id="site-nav" aria-label={t("Primary", "주요 메뉴")}>

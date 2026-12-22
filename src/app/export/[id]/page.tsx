@@ -46,7 +46,9 @@ export default function ExportDetailPage() {
   const titlePlain = plainText(title);
   /** Up to 2 co-authors from sheet author / author2 columns */
   const authors = bookAuthors(book);
-  const publisherCell = (book.publisher || "").trim();
+  const publisherCell = (
+    lang === "ko" ? book.publisher : book.publisherEn || book.publisher || ""
+  ).trim();
   const primaryCat = book.category;
   const sameSeries = exportTitles.filter(
     (b) => b.id !== book.id && booksShareSeries(book, b)
@@ -249,7 +251,7 @@ export default function ExportDetailPage() {
                       </td>
                     </tr>
                   ) : null}
-                  {titleKoCell ? (
+                  {lang === "ko" && titleKoCell ? (
                     <tr>
                       <th>{t("Korean / original title", "한국어·원제")}</th>
                       <td>
