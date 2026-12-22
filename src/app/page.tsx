@@ -20,17 +20,10 @@ function HomeExportCard({ book }: { book: ExportTitle }) {
   const authors = bookAuthors(book)
     .map((a) => t(a.nameEn || a.name, a.name))
     .join(" · ");
-  const publisher =
-    lang === "ko"
-      ? book.publisher
-      : book.publisherEn || book.publisher;
   const category =
     lang === "ko"
       ? book.categoryLabelKo || book.categoryLabel
       : book.categoryLabel;
-  const meta = [authors, publisher, book.pubYear || ""]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <article className="book-card">
@@ -56,7 +49,7 @@ function HomeExportCard({ book }: { book: ExportTitle }) {
         <Link href={`/export/${book.id}`}>{titleEn}</Link>
       </h3>
       {lang === "ko" && titleKo ? <p className="book-ko">{titleKo}</p> : null}
-      {meta ? <p className="book-meta">{meta}</p> : null}
+      {authors ? <p className="book-meta">{authors}</p> : null}
       <Link className="rights-link" href={`/export/${book.id}`}>
         {t("Request Rights Guide →", "라이츠 가이드 요청 →")}
       </Link>
