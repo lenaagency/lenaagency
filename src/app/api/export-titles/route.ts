@@ -6,6 +6,7 @@ import {
 } from "@/lib/export-categories";
 import { withNormalizedSeries } from "@/lib/export-series";
 import { visibleExportTitles } from "@/lib/export-visibility";
+import { withLocalCovers } from "@/lib/local-covers";
 import { withLocalPreviews } from "@/lib/local-previews";
 import {
   fetchExportCatalogFromSheet,
@@ -23,7 +24,7 @@ const NO_STORE = {
 };
 
 function assembleTitles(raw: ExportTitle[]) {
-  return withLocalPreviews(raw)
+  return withLocalCovers(withLocalPreviews(raw))
     .map(withNormalizedCategories)
     .map(withNormalizedSeries);
 }
