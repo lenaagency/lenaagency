@@ -165,8 +165,8 @@ export default function HomePage() {
               </h2>
               <p className="section-lead">
                 {t(
-                  "Curated Korean nonfiction, essays, and illustrated titles available for overseas translation rights. Updated monthly.",
-                  "해외 번역 판권 상담이 가능한 한국 논픽션·에세이·일러스트 도서를 소개합니다. 매월 업데이트됩니다."
+                  "Curated Korean nonfiction, essays, and illustrated titles available for overseas translation rights. Updated regularly.",
+                  "해외 번역 판권 상담이 가능한 한국 논픽션·에세이·일러스트 도서를 소개합니다. 수시로 업데이트됩니다."
                 )}
               </p>
             </div>
