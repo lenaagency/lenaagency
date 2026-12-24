@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { auth } from "@/auth";
+import { isConfirmedRoyaltyPublisher } from "@/lib/royalty-confirmed-publishers";
 import {
   filterRoyaltyRows,
   searchRoyaltyRows,
@@ -147,6 +148,9 @@ export async function GET(req: Request) {
   const holder = params.get("rightsholder") || "";
   const zip = params.get("zip") === "1";
 
+  if (role === "publisher" && !isConfirmedRoyaltyPublisher(publisherId)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const snapshot = await loadRoyaltySnapshot(false, year);
   let rows = searchRoyaltyRows(filterRoyaltyRows(snapshot.contracts, role, publisherId), q);
   if (holder || zip) {

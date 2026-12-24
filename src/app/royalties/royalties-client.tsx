@@ -13,6 +13,7 @@ import {
   renewalChoiceLabel,
   type ExpirationWatch,
 } from "@/lib/royalty-expiration";
+import { isConfirmedPublisherAccount } from "@/lib/royalty-confirmed-publishers";
 import {
   REPORT_FIELDS,
   liveSettlement,
@@ -197,7 +198,7 @@ function PublisherReport({
   headerName?: string;
 }) {
   const { lang } = useLang();
-  const canEdit = true;
+  const canEdit = data?.canEdit !== false;
   const shownName = headerName || data?.user.name || data?.user.email || "—";
   const editingRow = filtered.find((row) => royaltyRowKey(row) === editing);
   const counts = useMemo(() => {
@@ -283,12 +284,14 @@ function PublisherReport({
           <button type="button" className="btn btn-secondary" onClick={() => load(true)}>
             {t("Refresh", "새로고침")}
           </button>
+          {data?.canEdit === false ? null : (
           <a
             className="btn btn-primary"
             href={`/api/royalties/export?year=${encodeURIComponent(year)}&q=${encodeURIComponent(query)}`}
           >
             {t("Download Excel", "엑셀 다운로드")}
           </a>
+          )}
         </div>
 
         {notice ? (
@@ -304,11 +307,6 @@ function PublisherReport({
             {error || t("No contract data loaded.", "계약 데이터가 없습니다.")}
           </p>
         )}
-        {error && data?.source === "google_sheets" ? (
-          <p className="royalty-banner" role="alert">
-            {error}
-          </p>
-        ) : null}
 
         <div className="royalty-table-wrap">
           <table className="royalty-table royalty-table-list royalty-table-publisher">
@@ -806,7 +804,10 @@ export default function RoyaltiesClient({
     await load(true);
   }
 
-  const previewPublisher = (data?.publishers || []).find(
+  const confirmedPublishers = (data?.publishers || []).filter((item) =>
+    isConfirmedPublisherAccount(item)
+  );
+  const previewPublisher = confirmedPublishers.find(
     (item) => item.publisherId === previewPublisherId
   );
   const previewRows = previewPublisherId
@@ -820,7 +821,7 @@ export default function RoyaltiesClient({
         onChange={(e) => setPreviewPublisherId(e.target.value)}
       >
         <option value="">{t("Admin view", "관리자 화면")}</option>
-        {(data?.publishers || [])
+        {confirmedPublishers
           .filter((item) => item.active.trim().toUpperCase() !== "N")
           .map((item) => (
             <option key={item.publisherId} value={item.publisherId}>
@@ -1093,7 +1094,7 @@ export default function RoyaltiesClient({
                 required
                 value={account.publisherId}
                 onChange={(e) => {
-                  const publisher = (data?.publishers || []).find(
+                  const publisher = confirmedPublishers.find(
                     (item) => item.publisherId === e.target.value
                   );
                   setAccount((prev) => ({
@@ -1105,7 +1106,7 @@ export default function RoyaltiesClient({
                 }}
               >
                 <option value="">{t("Select", "선택")}</option>
-                {(data?.publishers || []).map((publisher) => (
+                {confirmedPublishers.map((publisher) => (
                   <option key={publisher.publisherId} value={publisher.publisherId}>
                     {publisher.publisherId} {publisher.name}
                     {publisher.active === "N" ? " (inactive)" : ""}

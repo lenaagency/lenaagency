@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { auth } from "@/auth";
+import { isConfirmedPublisherAccount } from "@/lib/royalty-confirmed-publishers";
 import {
   loadRoyaltySnapshot,
   royaltyReportConfigured,
@@ -38,7 +39,10 @@ export async function POST() {
     snapshot.publishers.map((item) => item.loginId.trim().toLowerCase()).filter(Boolean)
   );
   const targets = snapshot.publishers.filter(
-    (item) => item.active.trim().toUpperCase() !== "N" && !item.loginId.trim()
+    (item) =>
+      isConfirmedPublisherAccount(item) &&
+      item.active.trim().toUpperCase() !== "N" &&
+      !item.loginId.trim()
   );
   const lines = ["publisher_id,name,login_id,password"];
   for (const publisher of targets) {
