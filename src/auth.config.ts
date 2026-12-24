@@ -6,6 +6,7 @@ import type { MemberRole } from "@/lib/royalty-types";
  * Credentials provider + bcrypt stay in auth.ts (Node only).
  */
 export const authConfig = {
+  secret: process.env.AUTH_SECRET,
   pages: {
     signIn: "/login",
   },
