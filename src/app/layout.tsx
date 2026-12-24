@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 import { LangProvider } from "@/context/LangContext";
 import AuthSessionProvider from "@/components/AuthSessionProvider";
+import RoyaltyWarmup from "@/components/RoyaltyWarmup";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import "./globals.css";
@@ -88,6 +89,7 @@ export default async function RootLayout({
     >
       <body>
         <AuthSessionProvider>
+          <RoyaltyWarmup />
           <LangProvider>
             <a className="skip-link" href="#main">
               {lang === "ko" ? "본문으로 건너뛰기" : "Skip to content"}

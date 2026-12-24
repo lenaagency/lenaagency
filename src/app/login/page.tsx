@@ -63,6 +63,12 @@ function LoginForm() {
       }
       const nextSession = await getSession();
       const nextRole = (nextSession?.user as { role?: string } | undefined)?.role;
+      const year = String(new Date().getFullYear());
+      void fetch(`/api/royalties?year=${encodeURIComponent(year)}`, { cache: "no-store" }).catch(
+        () => {
+          /* the royalties page will retry if this warm-up fails */
+        }
+      );
       window.location.assign(destination(nextRole));
     } catch {
       setError(t("Something went wrong. Please try again.", "오류가 발생했습니다. 다시 시도해 주세요."));
