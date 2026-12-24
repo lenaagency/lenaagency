@@ -1,4 +1,4 @@
-import { filterRoyaltyRows, progressBy, rowFlags } from "@/lib/royalty-report";
+import { filterRoyaltyRows, rowFlags } from "@/lib/royalty-report";
 import {
   loadRoyaltySnapshot,
   royaltyReportConfigured,
@@ -64,16 +64,11 @@ export async function loadRoyaltyPageData(
     flags: rowFlags(row),
   }));
   const isAdmin = role === "admin";
-  const scope = isAdmin
-    ? snapshot.contracts.map((row) => ({ ...row, flags: rowFlags(row) }))
-    : contracts;
 
   return {
     contracts,
     year: snapshot.year || year,
     reminder: isAdmin ? snapshot.reminder : "",
-    publishersProgress: progressBy(scope, (row) => row.publisherName),
-    rightsholdersProgress: isAdmin ? progressBy(scope, (row) => row.rightsHolder) : [],
     issues: isAdmin ? snapshot.issues : [],
     publishers: isAdmin ? snapshot.publishers : [],
     source: "google_sheets",

@@ -1,7 +1,9 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { auth } from "@/auth";
 import { isKoreanPath } from "@/lib/locale-path";
+import { warmRoyaltySnapshot } from "@/lib/royalty-report-sheet";
 import RoyaltiesClient from "./royalties-client";
 
 export default async function RoyaltiesPage() {
@@ -15,7 +17,8 @@ export default async function RoyaltiesPage() {
     );
   }
 
-  // Render the page shell immediately. The list loads from the cached API
-  // so login is not blocked by the royalty sheet snapshot.
+  // Render the page shell immediately. Start the sheet snapshot while the
+  // browser loads so the list request can reuse that in-flight read.
+  after(() => warmRoyaltySnapshot(String(new Date().getFullYear())));
   return <RoyaltiesClient initialData={null} initialError="" />;
 }
