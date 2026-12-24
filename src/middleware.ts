@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import { authConfig } from "@/auth.config";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { EXPORT_ACCESS_COOKIE } from "@/lib/export-access";
+import { requestHasAdminRole } from "@/lib/export-admin";
 import { isKoreanPath, localizeHref, stripLocale } from "@/lib/locale-path";
 
 const { auth } = NextAuth(authConfig);
@@ -12,10 +13,12 @@ function withPath(req: NextRequest) {
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
-const authMiddleware = auth((req) => {
+const authMiddleware = auth(async (req) => {
   const isLoggedIn = !!req.auth;
-  const isAdmin =
-    (req.auth?.user as { role?: string } | undefined)?.role === "admin";
+  const isAdmin = await requestHasAdminRole(
+    req,
+    (req.auth?.user as { role?: string } | undefined)?.role
+  );
   const path = req.nextUrl.pathname;
   const bare = stripLocale(path);
   const lang = isKoreanPath(path) ? "ko" : "en";
