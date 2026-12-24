@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { auth } from "@/auth";
+import { isConfirmedRoyaltyPublisher } from "@/lib/royalty-confirmed-publishers";
 import {
   royaltyReportConfigured,
   setPublisherAccount,
@@ -36,6 +37,12 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "publisherId, loginId, and a password of at least 8 characters are required" },
       { status: 400 }
+    );
+  }
+  if (!isConfirmedRoyaltyPublisher(publisherId)) {
+    return NextResponse.json(
+      { error: "Publisher is not on the confirmed royalty list" },
+      { status: 403 }
     );
   }
 

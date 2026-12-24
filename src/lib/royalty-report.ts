@@ -7,6 +7,7 @@ import {
   expirationWatchLabel,
   renewalChoiceLabel,
 } from "@/lib/royalty-expiration";
+import { confirmedRoyaltyRows, isConfirmedRoyaltyPublisher } from "@/lib/royalty-confirmed-publishers";
 import type { RoyaltyEditableFields } from "@/lib/royalty-types";
 
 /** One contracts-tab row from LENA 인세보고. */
@@ -274,16 +275,20 @@ export function applyGroupExtraRoyalty(rows: RoyaltyReportRow[]): RoyaltyReportR
   });
 }
 
-/** Publisher sessions only receive their publisher_id. Missing id matches nothing. */
+/**
+ * Only owner-confirmed publishers are visible.
+ * Publisher sessions then receive their publisher_id. Missing id matches nothing.
+ */
 export function filterRoyaltyRows(
   rows: RoyaltyReportRow[],
   role: string | undefined,
   publisherId: string | undefined
 ): RoyaltyReportRow[] {
-  if (role === "admin") return rows;
+  const visible = confirmedRoyaltyRows(rows);
+  if (role === "admin") return visible;
   const id = (publisherId || "").trim();
-  if (role !== "publisher" || !id) return [];
-  return rows.filter((row) => row.publisherId === id);
+  if (role !== "publisher" || !id || !isConfirmedRoyaltyPublisher(id)) return [];
+  return visible.filter((row) => row.publisherId === id);
 }
 
 export function rowFlags(row: RoyaltyReportRow): string[] {

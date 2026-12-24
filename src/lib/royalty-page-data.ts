@@ -1,3 +1,9 @@
+import {
+  confirmedPublisherAccounts,
+  confirmedRoyaltyIssues,
+  confirmedRoyaltyRows,
+  isConfirmedRoyaltyPublisher,
+} from "@/lib/royalty-confirmed-publishers";
 import { filterRoyaltyRows, progressBy, rowFlags } from "@/lib/royalty-report";
 import {
   loadRoyaltySnapshot,
@@ -41,6 +47,7 @@ export async function loadRoyaltyPageData(
 ): Promise<RoyaltyPageData> {
   const role = user.role || "publisher";
   const publisherId = user.org || "";
+  const publisherAllowed = role === "admin" || isConfirmedRoyaltyPublisher(publisherId);
 
   if (!royaltyReportConfigured()) {
     return {
@@ -51,7 +58,7 @@ export async function loadRoyaltyPageData(
       error: "ROYALTY_REPORT_SCRIPT_URL is not set",
       syncedAt: null,
       writeEnabled: false,
-      canEdit: role === "admin" || role === "publisher",
+      canEdit: publisherAllowed && (role === "admin" || role === "publisher"),
       user,
       count: 0,
       year,
@@ -59,14 +66,16 @@ export async function loadRoyaltyPageData(
   }
 
   const snapshot = await loadRoyaltySnapshot(fresh, year);
-  const contracts = filterRoyaltyRows(snapshot.contracts, role, publisherId).map((row) => ({
+  const confirmedContracts = confirmedRoyaltyRows(snapshot.contracts);
+  const contracts = filterRoyaltyRows(confirmedContracts, role, publisherId).map((row) => ({
     ...row,
     flags: rowFlags(row),
   }));
   const isAdmin = role === "admin";
   const scope = isAdmin
-    ? snapshot.contracts.map((row) => ({ ...row, flags: rowFlags(row) }))
+    ? confirmedContracts.map((row) => ({ ...row, flags: rowFlags(row) }))
     : contracts;
+  const publishers = isAdmin ? confirmedPublisherAccounts(snapshot.publishers) : [];
 
   return {
     contracts,
@@ -74,13 +83,15 @@ export async function loadRoyaltyPageData(
     reminder: isAdmin ? snapshot.reminder : "",
     publishersProgress: progressBy(scope, (row) => row.publisherName),
     rightsholdersProgress: isAdmin ? progressBy(scope, (row) => row.rightsHolder) : [],
-    issues: isAdmin ? snapshot.issues : [],
-    publishers: isAdmin ? snapshot.publishers : [],
+    issues: isAdmin
+      ? confirmedRoyaltyIssues(snapshot.issues, snapshot.contracts, snapshot.publishers)
+      : [],
+    publishers,
     source: "google_sheets",
-    error: null,
+    error: publisherAllowed ? null : "This publisher is not on the confirmed royalty list.",
     syncedAt: snapshot.syncedAt,
-    writeEnabled: true,
-    canEdit: role === "admin" || role === "publisher",
+    writeEnabled: publisherAllowed,
+    canEdit: publisherAllowed && (role === "admin" || role === "publisher"),
     user,
     count: contracts.length,
   };

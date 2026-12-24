@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { approveRoyaltyRows, royaltyReportConfigured } from "@/lib/royalty-report-sheet";
+import { isConfirmedRoyaltyPublisher } from "@/lib/royalty-confirmed-publishers";
+import {
+  approveRoyaltyRows,
+  loadRoyaltySnapshot,
+  royaltyReportConfigured,
+} from "@/lib/royalty-report-sheet";
 
 /** Admin marks 입력완료 rows as 승인. */
 export async function POST(req: Request) {
@@ -21,7 +26,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "year and sourceRows required" }, { status: 400 });
   }
   try {
-    const approved = await approveRoyaltyRows(year, sourceRows);
+    const snapshot = await loadRoyaltySnapshot(false, year);
+    const allowedRows = new Set(
+      snapshot.contracts
+        .filter((row) => isConfirmedRoyaltyPublisher(row.publisherId))
+        .map((row) => row.sourceRow)
+        .filter(Boolean)
+    );
+    const confirmedSourceRows = sourceRows.filter((id) => allowedRows.has(id));
+    if (!confirmedSourceRows.length) {
+      return NextResponse.json({ error: "No confirmed publisher rows to approve" }, { status: 403 });
+    }
+    const approved = await approveRoyaltyRows(year, confirmedSourceRows);
     return NextResponse.json({ ok: true, approved });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Approve failed";

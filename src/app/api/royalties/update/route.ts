@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { isRenewalChoice } from "@/lib/royalty-expiration";
+import { isConfirmedRoyaltyPublisher } from "@/lib/royalty-confirmed-publishers";
 import { filterRoyaltyRows, publisherWriteViolation } from "@/lib/royalty-report";
 import {
   loadRoyaltySnapshot,
@@ -75,6 +76,9 @@ export async function POST(req: Request) {
   }
 
   const publisherId = session.user.org ?? "";
+  if (role === "publisher" && !isConfirmedRoyaltyPublisher(publisherId)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const snapshot = await loadRoyaltySnapshot(false, year);
   const visible = filterRoyaltyRows(snapshot.contracts, role, publisherId);
   const row = visible.find(
@@ -82,7 +86,7 @@ export async function POST(req: Request) {
       (sourceRow && item.sourceRow === sourceRow) ||
       (contractId && format && item.contractId === contractId && item.format === format)
   );
-  if (!row || !row.publisherId) {
+  if (!row || !row.publisherId || !isConfirmedRoyaltyPublisher(row.publisherId)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
