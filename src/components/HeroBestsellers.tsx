@@ -62,12 +62,6 @@ export function HeroBestsellers({ books }: Props) {
           );
         })}
       </div>
-      <div className="archive-caption">
-        <span>
-          {t("Featured Korean Editions", "한국 대표 출간작")}
-        </span>
-        <span>Frankfurt · London · Bologna · Seoul</span>
-      </div>
     </aside>
   );
 }

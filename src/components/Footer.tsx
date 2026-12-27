@@ -2,7 +2,6 @@
 
 import Link from "@/components/LocaleLink";
 import { useSession } from "next-auth/react";
-import { LENA } from "@/lib/data";
 import { useLang } from "@/context/LangContext";
 import { localizeHref } from "@/lib/locale-path";
 
@@ -22,15 +21,6 @@ export default function Footer() {
           <p className="footer-logo">
             LENA <span>Agency</span>
           </p>
-          <p>
-            {t(
-              "Based in Seoul, Korea. International literary & foreign rights agency.",
-              "레나에이전시 · 서울. 해외저작권 에이전시."
-            )}
-          </p>
-          <p>
-            {lang === "ko" ? LENA.agency.leadKo : LENA.agency.lead}
-          </p>
           <a
             className="footer-instagram"
             href={IG}
@@ -45,9 +35,7 @@ export default function Footer() {
           <h3>{t("CATALOG", "목록")}</h3>
           <Link href="/export">{t("Export Catalog", "수출 목록")}</Link>
           <Link href="/import">{t("Licensed Titles", "수입 도서")}</Link>
-          <a href="/guides/LenaAgency_2026Fall_RightsGuide_Adult.pdf">
-            {t("Rights Guides", "라이츠 가이드")}
-          </a>
+          <Link href="/rights-guides">{t("Rights Guides", "라이츠 가이드")}</Link>
         </div>
 
         <div>
@@ -82,7 +70,6 @@ export default function Footer() {
             ? `© ${year} LENA Agency · 레나에이전시. All rights reserved.`
             : `© ${year} LENA Agency. All rights reserved.`}
         </p>
-        <p>Seoul, Korea · KO / EN</p>
       </div>
     </footer>
   );

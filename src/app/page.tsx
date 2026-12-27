@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/LocaleLink";
 import { LENA } from "@/lib/data";
 import { useLang } from "@/context/LangContext";
@@ -7,10 +8,56 @@ import { HeroBestsellers } from "@/components/HeroBestsellers";
 import { useExportTitles } from "@/hooks/useExportTitles";
 import { normalizeCoverUrl } from "@/lib/cover-url";
 import { bookAuthors } from "@/lib/export-authors";
+import { bookCategoryIds } from "@/lib/export-categories";
 import { plainText } from "@/components/RichText";
 import type { ExportTitle, ImportHighlight } from "@/lib/types";
 
-const HOME_COVER_COUNT = 4;
+const HOME_COVER_COUNT = 12;
+const CHILDREN_CATEGORY_IDS = new Set([
+  "picturebook",
+  "baby",
+  "pre-school",
+  "early",
+  "middle",
+  "teens",
+  "ya",
+  "all-ages",
+]);
+
+function isChildrenTitle(book: ExportTitle): boolean {
+  return bookCategoryIds(book).some((id) => CHILDREN_CATEGORY_IDS.has(id));
+}
+
+function pickHomeFeatured(titles: ExportTitle[], count: number): ExportTitle[] {
+  const withCover = titles.filter((book) => Boolean(book.cover));
+  const adults = withCover.filter((book) => !isChildrenTitle(book));
+  const children = withCover.filter(isChildrenTitle);
+  const adultTarget = Math.ceil(count / 2);
+  const picked: ExportTitle[] = [];
+
+  const take = (pool: ExportTitle[], limit: number) => {
+    for (const book of pool) {
+      if (picked.length >= count || limit <= 0) break;
+      if (picked.some((item) => item.id === book.id)) continue;
+      picked.push(book);
+      limit -= 1;
+    }
+  };
+
+  take(adults, adultTarget);
+  take(children, count - picked.length);
+  take(withCover, count - picked.length);
+
+  const adultPick = picked.filter((book) => !isChildrenTitle(book));
+  const childPick = picked.filter(isChildrenTitle);
+  const mixed: ExportTitle[] = [];
+  const rounds = Math.max(adultPick.length, childPick.length);
+  for (let i = 0; i < rounds; i += 1) {
+    if (adultPick[i]) mixed.push(adultPick[i]);
+    if (childPick[i]) mixed.push(childPick[i]);
+  }
+  return mixed.slice(0, count);
+}
 
 function HomeExportCard({ book }: { book: ExportTitle }) {
   const { t, lang } = useLang();
@@ -51,16 +98,118 @@ function HomeExportCard({ book }: { book: ExportTitle }) {
       {lang === "ko" && titleKo ? <p className="book-ko">{titleKo}</p> : null}
       {authors ? <p className="book-meta">{authors}</p> : null}
       <Link className="rights-link" href={`/export/${book.id}`}>
-        {t("Request Rights Guide →", "라이츠 가이드 요청 →")}
+        {t("More Details", "상세 정보")}
       </Link>
     </article>
   );
 }
 
+function HomeCatalogCarousel({ books }: { books: ExportTitle[] }) {
+  const { t } = useLang();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(books.length > 1);
+  const [page, setPage] = useState(0);
+  const [pageCount, setPageCount] = useState(1);
+
+  const updateCarousel = useCallback(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
+    setCanPrev(row.scrollLeft > 4);
+    setCanNext(row.scrollLeft < maxScroll - 4);
+    const card = row.querySelector<HTMLElement>(".book-card");
+    const gap = Number.parseFloat(getComputedStyle(row).columnGap || "0") || 0;
+    const cardStep = (card?.offsetWidth ?? row.clientWidth) + gap;
+    const visible = Math.max(
+      1,
+      Math.round((row.clientWidth + gap) / Math.max(cardStep, 1))
+    );
+    const pages = Math.max(1, Math.ceil(books.length / visible));
+    setPageCount(pages);
+    const nextPage =
+      maxScroll <= 0 ? 0 : Math.round((row.scrollLeft / maxScroll) * (pages - 1));
+    setPage(Math.min(pages - 1, Math.max(0, nextPage)));
+  }, [books.length]);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    updateCarousel();
+    row.addEventListener("scroll", updateCarousel, { passive: true });
+    window.addEventListener("resize", updateCarousel);
+    return () => {
+      row.removeEventListener("scroll", updateCarousel);
+      window.removeEventListener("resize", updateCarousel);
+    };
+  }, [books, updateCarousel]);
+
+  const scrollByPage = (direction: -1 | 1) => {
+    const row = rowRef.current;
+    if (!row) return;
+    row.scrollBy({ left: direction * row.clientWidth, behavior: "smooth" });
+  };
+
+  const goToPage = (index: number) => {
+    const row = rowRef.current;
+    if (!row) return;
+    const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
+    const left = pageCount <= 1 ? 0 : (index / (pageCount - 1)) * maxScroll;
+    row.scrollTo({ left, behavior: "smooth" });
+  };
+
+  return (
+    <div className="home-book-carousel">
+      <button
+        type="button"
+        className="home-book-arrow prev"
+        onClick={() => scrollByPage(-1)}
+        disabled={!canPrev}
+        aria-label={t("Previous books", "이전 도서")}
+      >
+        ‹
+      </button>
+      <div
+        className="home-book-row"
+        ref={rowRef}
+        tabIndex={0}
+        aria-label={t("Featured export titles", "주요 수출 도서")}
+      >
+        {books.map((book) => (
+          <HomeExportCard key={book.id} book={book} />
+        ))}
+      </div>
+      <button
+        type="button"
+        className="home-book-arrow next"
+        onClick={() => scrollByPage(1)}
+        disabled={!canNext}
+        aria-label={t("Next books", "다음 도서")}
+      >
+        ›
+      </button>
+      {pageCount > 1 ? (
+        <div className="home-book-dots" role="tablist" aria-label={t("Book pages", "도서 페이지")}>
+          {Array.from({ length: pageCount }, (_, index) => (
+            <button
+              key={index}
+              type="button"
+              className={`home-book-dot${index === page ? " is-active" : ""}`}
+              aria-label={t(`Show books page ${index + 1}`, `${index + 1}페이지 도서 보기`)}
+              aria-current={index === page ? "true" : undefined}
+              onClick={() => goToPage(index)}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function HomePage() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const { titles, loading } = useExportTitles();
-  const featured = titles.filter((book) => Boolean(book.cover)).slice(0, HOME_COVER_COUNT);
+  const featured = pickHomeFeatured(titles, HOME_COVER_COUNT);
   const imports = LENA.importHighlights as ImportHighlight[];
 
   return (
@@ -90,6 +239,9 @@ export default function HomePage() {
             <div className="hero-actions">
               <Link className="btn btn-primary" href="/export">
                 {t("Explore Rights Catalog", "수출 목록 보기")}
+              </Link>
+              <Link className="btn btn-outline" href="/rights-guides">
+                {t("Rights Guides", "라이츠 가이드")}
               </Link>
               <Link className="btn btn-outline" href="/royalties">
                 {t("Partner Royalty Portal →", "파트너 인세 포털 →")}
@@ -163,9 +315,14 @@ export default function HomePage() {
                 )}
               </p>
             </div>
-            <Link className="section-link" href="/export">
-              {t("View Full Export Catalog →", "수출 목록 전체 보기 →")}
-            </Link>
+            <div className="section-head-links">
+              <Link className="section-link" href="/rights-guides">
+                {t("Rights Guides →", "라이츠 가이드 →")}
+              </Link>
+              <Link className="section-link" href="/export">
+                {t("View Full Export Catalog →", "수출 목록 전체 보기 →")}
+              </Link>
+            </div>
           </div>
 
           {loading && featured.length === 0 ? (
@@ -178,11 +335,7 @@ export default function HomePage() {
               )}
             </p>
           ) : (
-            <div className="book-grid">
-              {featured.map((book) => (
-                <HomeExportCard key={book.id} book={book} />
-              ))}
-            </div>
+            <HomeCatalogCarousel books={featured} />
           )}
         </div>
       </section>

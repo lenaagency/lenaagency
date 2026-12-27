@@ -11,6 +11,7 @@ const NAV = [
   { href: "/about", en: "About", ko: "소개", key: "about" },
   { href: "/import", en: "Licensed", ko: "수입", key: "import" },
   { href: "/export", en: "For Sales", ko: "수출", key: "export" },
+  { href: "/rights-guides", en: "Rights Guides", ko: "라이츠 가이드", key: "rights-guides" },
   { href: "/royalties", en: "Royalties", ko: "인세보고", key: "royalties" },
   { href: "/newsletter", en: "Newsletter", ko: "뉴스레터", key: "newsletter" },
 ] as const;
@@ -24,6 +25,7 @@ export default function Header() {
   const isActive = (key: string, href: string) => {
     if (key === "home") return pathname === "/";
     if (key === "export") return pathname.startsWith("/export");
+    if (key === "rights-guides") return pathname.startsWith("/rights-guides");
     if (key === "import") return pathname.startsWith("/import");
     if (key === "royalties")
       return pathname.startsWith("/royalties") || pathname.startsWith("/login");
