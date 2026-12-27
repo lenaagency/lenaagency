@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "@/components/LocaleLink";
-import { RightsGuideActions } from "@/components/RightsGuideActions";
 import { useLang } from "@/context/LangContext";
 import { RIGHTS_GUIDES } from "@/lib/rights-guides";
 
@@ -19,8 +18,8 @@ export default function RightsGuidesPage() {
           <h1>{t("Rights Guides", "라이츠 가이드")}</h1>
           <p>
             {t(
-              "Open or download the latest Adult and Children's rights guides.",
-              "최신 성인·아동 라이츠 가이드를 보거나 다운로드하세요."
+              "Open the latest Adult and Children's rights guides.",
+              "최신 성인·아동 라이츠 가이드를 여세요."
             )}
           </p>
         </div>
@@ -29,7 +28,13 @@ export default function RightsGuidesPage() {
       <section className="section rights-guides-section">
         <div className="wrap rights-guide-grid">
           {RIGHTS_GUIDES.map((guide) => (
-            <article className="rights-guide-card" key={guide.id}>
+            <a
+              className="rights-guide-card"
+              key={guide.id}
+              href={guide.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <p className="section-kicker">
                 {guide.id === "adult"
                   ? t("ADULT", "성인")
@@ -37,8 +42,7 @@ export default function RightsGuidesPage() {
               </p>
               <h2>{t(guide.titleEn, guide.titleKo)}</h2>
               <p>{t(guide.leadEn, guide.leadKo)}</p>
-              <RightsGuideActions guide={guide} />
-            </article>
+            </a>
           ))}
         </div>
       </section>

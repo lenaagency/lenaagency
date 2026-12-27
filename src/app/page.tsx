@@ -12,7 +12,7 @@ import { bookCategoryIds } from "@/lib/export-categories";
 import { plainText } from "@/components/RichText";
 import type { ExportTitle, ImportHighlight } from "@/lib/types";
 
-const HOME_COVER_COUNT = 10;
+const HOME_COVER_COUNT = 12;
 const CHILDREN_CATEGORY_IDS = new Set([
   "picturebook",
   "baby",
@@ -118,12 +118,19 @@ function HomeCatalogCarousel({ books }: { books: ExportTitle[] }) {
     const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
     setCanPrev(row.scrollLeft > 4);
     setCanNext(row.scrollLeft < maxScroll - 4);
-    const pages = Math.max(1, Math.ceil(row.scrollWidth / Math.max(row.clientWidth, 1)));
+    const card = row.querySelector<HTMLElement>(".book-card");
+    const gap = Number.parseFloat(getComputedStyle(row).columnGap || "0") || 0;
+    const cardStep = (card?.offsetWidth ?? row.clientWidth) + gap;
+    const visible = Math.max(
+      1,
+      Math.round((row.clientWidth + gap) / Math.max(cardStep, 1))
+    );
+    const pages = Math.max(1, Math.ceil(books.length / visible));
     setPageCount(pages);
     const nextPage =
       maxScroll <= 0 ? 0 : Math.round((row.scrollLeft / maxScroll) * (pages - 1));
     setPage(Math.min(pages - 1, Math.max(0, nextPage)));
-  }, []);
+  }, [books.length]);
 
   useEffect(() => {
     const row = rowRef.current;

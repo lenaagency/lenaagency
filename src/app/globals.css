@@ -4431,29 +4431,6 @@ a.tag-link:hover {
   color: #f4f1ec;
 }
 
-.footer-guide {
-  margin-top: 12px;
-}
-
-.footer-guide p {
-  margin: 0;
-  color: #f4f1ec;
-  font-size: 13px;
-}
-
-.site-footer .guide-actions-compact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.site-footer a.guide-action {
-  display: inline;
-  margin-top: 0;
-  font-size: 12px;
-}
-
 .footer-base {
   display: flex;
   justify-content: space-between;
@@ -4809,10 +4786,16 @@ html[lang="ko"] .section-title {
 }
 
 .rights-guide-card {
+  display: block;
   background: var(--white);
   border: 1px solid #ece8e2;
   border-radius: 4px;
   padding: 32px 28px;
+  color: inherit;
+}
+
+.rights-guide-card:hover {
+  border-color: var(--burgundy);
 }
 
 .rights-guide-card h2 {
@@ -4830,13 +4813,6 @@ html[lang="ko"] .section-title {
   font-size: 14.5px;
 }
 
-.guide-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 24px;
-}
-
 @media (max-width: 860px) {
   .rights-guide-grid {
     grid-template-columns: 1fr;
@@ -4844,10 +4820,6 @@ html[lang="ko"] .section-title {
 
   .rights-guides-section {
     padding: 40px 0 56px;
-  }
-
-  .guide-actions .btn {
-    flex: 1 1 140px;
   }
 }
 
