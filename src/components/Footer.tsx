@@ -4,7 +4,6 @@ import Link from "@/components/LocaleLink";
 import { useSession } from "next-auth/react";
 import { useLang } from "@/context/LangContext";
 import { localizeHref } from "@/lib/locale-path";
-import { RIGHTS_GUIDES } from "@/lib/rights-guides";
 
 const IG = "https://www.instagram.com/lena.agency";
 
@@ -37,16 +36,6 @@ export default function Footer() {
           <Link href="/export">{t("Export Catalog", "수출 목록")}</Link>
           <Link href="/import">{t("Licensed Titles", "수입 도서")}</Link>
           <Link href="/rights-guides">{t("Rights Guides", "라이츠 가이드")}</Link>
-          {RIGHTS_GUIDES.map((guide) => (
-            <a
-              key={guide.id}
-              href={guide.href}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t(guide.titleEn, guide.titleKo)}
-            </a>
-          ))}
         </div>
 
         <div>
