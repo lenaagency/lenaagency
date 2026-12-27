@@ -5,6 +5,8 @@ import { useSession } from "next-auth/react";
 import { LENA } from "@/lib/data";
 import { useLang } from "@/context/LangContext";
 import { localizeHref } from "@/lib/locale-path";
+import { RIGHTS_GUIDES } from "@/lib/rights-guides";
+import { RightsGuideActions } from "@/components/RightsGuideActions";
 
 const IG = "https://www.instagram.com/lena.agency";
 
@@ -45,9 +47,13 @@ export default function Footer() {
           <h3>{t("CATALOG", "목록")}</h3>
           <Link href="/export">{t("Export Catalog", "수출 목록")}</Link>
           <Link href="/import">{t("Licensed Titles", "수입 도서")}</Link>
-          <a href="/guides/LenaAgency_2026Fall_RightsGuide_Adult.pdf">
-            {t("Rights Guides", "라이츠 가이드")}
-          </a>
+          <Link href="/rights-guides">{t("Rights Guides", "라이츠 가이드")}</Link>
+          {RIGHTS_GUIDES.map((guide) => (
+            <div className="footer-guide" key={guide.id}>
+              <p>{t(guide.titleEn, guide.titleKo)}</p>
+              <RightsGuideActions guide={guide} compact />
+            </div>
+          ))}
         </div>
 
         <div>
@@ -82,7 +88,6 @@ export default function Footer() {
             ? `© ${year} LENA Agency · 레나에이전시. All rights reserved.`
             : `© ${year} LENA Agency. All rights reserved.`}
         </p>
-        <p>Seoul, Korea · KO / EN</p>
       </div>
     </footer>
   );

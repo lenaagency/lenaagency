@@ -11,6 +11,7 @@ const STATIC_PATHS = [
   "/import",
   "/export",
   "/export/authors",
+  "/rights-guides",
   "/newsletter",
 ];
 
