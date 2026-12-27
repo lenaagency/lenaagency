@@ -4372,7 +4372,7 @@ a.tag-link:hover {
 .site-footer {
   background: var(--footer);
   color: #f4f1ec;
-  padding: 8px 0 28px;
+  padding: 0 0 24px;
   border-top: 1px solid rgba(232, 228, 222, 0.12);
   font-size: 13px;
 }
@@ -4380,9 +4380,16 @@ a.tag-link:hover {
 .footer-grid {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  align-items: start;
   gap: 28px;
-  padding: 36px 0 28px;
+  padding: 32px 0 24px;
   margin-bottom: 0;
+}
+
+.footer-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .footer-logo {
@@ -4396,16 +4403,9 @@ a.tag-link:hover {
   color: #c4beb6;
 }
 
-.footer-brand p {
-  margin-top: 10px;
-  color: #b7b1a9;
-  font-size: 13px;
-  max-width: 28em;
-}
-
 .footer-instagram {
   display: inline-block;
-  margin-top: 12px;
+  margin-top: 14px;
   color: #b7b1a9;
 }
 
@@ -4433,9 +4433,9 @@ a.tag-link:hover {
 
 .footer-base {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
-  padding-top: 18px;
+  padding-top: 16px;
   border-top: 1px solid rgba(232, 228, 222, 0.12);
   color: #9d978f;
   font-size: 12px;

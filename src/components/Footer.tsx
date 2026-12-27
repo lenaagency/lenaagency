@@ -2,7 +2,6 @@
 
 import Link from "@/components/LocaleLink";
 import { useSession } from "next-auth/react";
-import { LENA } from "@/lib/data";
 import { useLang } from "@/context/LangContext";
 import { localizeHref } from "@/lib/locale-path";
 import { RIGHTS_GUIDES } from "@/lib/rights-guides";
@@ -22,15 +21,6 @@ export default function Footer() {
         <div className="footer-brand">
           <p className="footer-logo">
             LENA <span>Agency</span>
-          </p>
-          <p>
-            {t(
-              "Based in Seoul, Korea. International literary & foreign rights agency.",
-              "레나에이전시 · 서울. 해외저작권 에이전시."
-            )}
-          </p>
-          <p>
-            {lang === "ko" ? LENA.agency.leadKo : LENA.agency.lead}
           </p>
           <a
             className="footer-instagram"
