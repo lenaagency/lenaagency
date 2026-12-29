@@ -17,7 +17,7 @@ export const LENA = {
   stats: [
     { value: "1,000+", label: "Contracts managed", labelKo: "관리 계약" },
     { value: "200+", label: "Publishing partners", labelKo: "출판 파트너" },
-    { value: "25+", label: "Years of experience", labelKo: "에이전트 경력" },
+    { value: "25+", label: "Years of rights experience", labelKo: "판권 경력" },
   ],
 
   exportCategories: EXPORT_CATEGORIES,
@@ -328,7 +328,7 @@ export const LENA = {
       id: "best-24-parentshift",
       title: "PARENTSHIFT",
       titleKo: "사랑받은 아이는 흔들리지 않는다",
-      author: "",
+      author: "Linda Hatfield, Ty Hatfield and Wendy Thomas Russell",
       rightsHolder: "Sylvia Hayse",
       koreanPublisher: "빌리버튼",
       country: "USA",

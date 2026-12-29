@@ -190,8 +190,8 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
             </h1>
             <p className="hero-lead">
               {t(
-                "Bringing outstanding ideas between Korea and international publishing houses — with over 25 years of dedicated rights representation.",
-                "탁월한 아이디어를 한국과 세계 출판사 사이에 전합니다. 25년 이상의 해외저작권 에이전시 경력."
+                "Bringing outstanding ideas between Korea and international publishing houses — with 25+ years of rights experience.",
+                "탁월한 아이디어를 한국과 세계 출판사 사이에 전합니다. 판권 경력 25년 이상."
               )}
             </p>
             <div className="hero-actions">
@@ -216,9 +216,9 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
             <p className="stat-value">
               25<span className="stat-accent">+</span>
             </p>
-            <p className="stat-label">{t("Years of Experience", "에이전트 경력")}</p>
+            <p className="stat-label">{t("Years of Rights Experience", "판권 경력")}</p>
             <p className="stat-note">
-              {t("Overseas rights representation", "해외저작권 에이전트 경력")}
+              {t("25+ years of rights experience", "판권 경력 25년 이상")}
             </p>
           </article>
           <article className="stat">
