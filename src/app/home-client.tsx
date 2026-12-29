@@ -89,7 +89,9 @@ function HomeCatalogCarousel({ books }: { books: HomeExportTitle[] }) {
     const pages = Math.max(1, Math.ceil(books.length / visible));
     setPageCount(pages);
     const nextPage =
-      maxScroll <= 0 ? 0 : Math.round((row.scrollLeft / maxScroll) * (pages - 1));
+      maxScroll <= 0
+        ? 0
+        : Math.round(row.scrollLeft / Math.max(cardStep * visible, 1));
     setPage(Math.min(pages - 1, Math.max(0, nextPage)));
   }, [books.length]);
 
@@ -105,31 +107,39 @@ function HomeCatalogCarousel({ books }: { books: HomeExportTitle[] }) {
     };
   }, [books, updateCarousel]);
 
-  const scrollByPage = (direction: -1 | 1) => {
+  const cardMetrics = () => {
     const row = rowRef.current;
-    if (!row) return;
-    row.scrollBy({ left: direction * row.clientWidth, behavior: "smooth" });
+    if (!row) return null;
+    const card = row.querySelector<HTMLElement>(".book-card");
+    const gap = Number.parseFloat(getComputedStyle(row).columnGap || "0") || 0;
+    const cardStep = (card?.offsetWidth ?? row.clientWidth) + gap;
+    const visible = Math.max(
+      1,
+      Math.round((row.clientWidth + gap) / Math.max(cardStep, 1))
+    );
+    return { row, cardStep, visible };
+  };
+
+  const scrollByPage = (direction: -1 | 1) => {
+    const metrics = cardMetrics();
+    if (!metrics) return;
+    metrics.row.scrollBy({
+      left: direction * metrics.cardStep * metrics.visible,
+      behavior: "smooth",
+    });
   };
 
   const goToPage = (index: number) => {
-    const row = rowRef.current;
-    if (!row) return;
-    const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
-    const left = pageCount <= 1 ? 0 : (index / (pageCount - 1)) * maxScroll;
-    row.scrollTo({ left, behavior: "smooth" });
+    const metrics = cardMetrics();
+    if (!metrics) return;
+    metrics.row.scrollTo({
+      left: index * metrics.cardStep * metrics.visible,
+      behavior: "smooth",
+    });
   };
 
   return (
     <div className="home-book-carousel">
-      <button
-        type="button"
-        className="home-book-arrow prev"
-        onClick={() => scrollByPage(-1)}
-        disabled={!canPrev}
-        aria-label={t("Previous books", "이전 도서")}
-      >
-        ‹
-      </button>
       <div
         className="home-book-row"
         ref={rowRef}
@@ -140,35 +150,58 @@ function HomeCatalogCarousel({ books }: { books: HomeExportTitle[] }) {
           <HomeExportCard key={book.id} book={book} />
         ))}
       </div>
-      <button
-        type="button"
-        className="home-book-arrow next"
-        onClick={() => scrollByPage(1)}
-        disabled={!canNext}
-        aria-label={t("Next books", "다음 도서")}
-      >
-        ›
-      </button>
-      {pageCount > 1 ? (
-        <div className="home-book-dots" role="tablist" aria-label={t("Book pages", "도서 페이지")}>
-          {Array.from({ length: pageCount }, (_, index) => (
-            <button
-              key={index}
-              type="button"
-              className={`home-book-dot${index === page ? " is-active" : ""}`}
-              aria-label={t(`Show books page ${index + 1}`, `${index + 1}페이지 도서 보기`)}
-              aria-current={index === page ? "true" : undefined}
-              onClick={() => goToPage(index)}
-            />
-          ))}
-        </div>
-      ) : null}
+      <div className="home-book-controls">
+        <button
+          type="button"
+          className="home-book-arrow prev"
+          onClick={() => scrollByPage(-1)}
+          disabled={!canPrev}
+          aria-label={t("Previous books", "이전 도서")}
+        >
+          ‹
+        </button>
+        {pageCount > 1 ? (
+          <>
+            <p className="home-book-status" aria-live="polite">
+              {page + 1} / {pageCount}
+            </p>
+            <div
+              className="home-book-dots"
+              role="tablist"
+              aria-label={t("Book pages", "도서 페이지")}
+            >
+              {Array.from({ length: pageCount }, (_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className={`home-book-dot${index === page ? " is-active" : ""}`}
+                  aria-label={t(
+                    `Show books page ${index + 1}`,
+                    `${index + 1}페이지 도서 보기`
+                  )}
+                  aria-current={index === page ? "true" : undefined}
+                  onClick={() => goToPage(index)}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
+        <button
+          type="button"
+          className="home-book-arrow next"
+          onClick={() => scrollByPage(1)}
+          disabled={!canNext}
+          aria-label={t("Next books", "다음 도서")}
+        >
+          ›
+        </button>
+      </div>
     </div>
   );
 }
 
 export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const featured = books;
   const imports = LENA.importHighlights as ImportHighlight[];
 
@@ -179,10 +212,15 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
           <div className="hero-copy">
             <p className="eyebrow">
               <span className="eyebrow-rule" aria-hidden="true" />
-              <span>
-                {t(
-                  "SEOUL · LITERARY & FOREIGN RIGHTS AGENCY",
+              <span className="eyebrow-copy">
+                {lang === "ko" ? (
                   "서울 · 문학 및 해외저작권 에이전시"
+                ) : (
+                  <>
+                    SEOUL · LITERARY &amp;
+                    <br className="eyebrow-break" />
+                    FOREIGN RIGHTS AGENCY
+                  </>
                 )}
               </span>
             </p>
