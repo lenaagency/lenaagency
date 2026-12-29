@@ -1,7 +1,8 @@
 "use client";
 
 import { useLang } from "@/context/LangContext";
-import { normalizeCoverUrl } from "@/lib/cover-url";
+import { coverThumbUrl } from "@/lib/cover-thumb";
+import { displayImportTitle } from "@/lib/import-display";
 import type { ImportHighlight } from "@/lib/types";
 
 type Props = {
@@ -25,7 +26,7 @@ export function HeroBestsellers({ books }: Props) {
 
   const items = SHOWCASE_IDS.flatMap((id, index) => {
     const book = books.find((b) => b.id === id);
-    const cover = normalizeCoverUrl(book?.cover);
+    const cover = coverThumbUrl(book?.cover, 700);
     if (!book || !cover) return [];
     return [{ book, cover, index }];
   });
@@ -42,7 +43,7 @@ export function HeroBestsellers({ books }: Props) {
       </p>
       <div className="archive-stage">
         {items.map(({ book, cover, index }) => {
-          const title = t(book.title, book.titleKo);
+          const title = displayImportTitle(t(book.title, book.titleKo));
           return (
             <article
               key={book.id}

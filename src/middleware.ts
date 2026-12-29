@@ -29,7 +29,7 @@ const authMiddleware = auth(async (req) => {
   ) {
     const subscribed = req.cookies.get(EXPORT_ACCESS_COOKIE)?.value === "1";
     if (!subscribed) {
-      const dest = new URL(localizeHref("/newsletter", "en"), req.nextUrl.origin);
+      const dest = new URL(localizeHref("/newsletter", lang), req.nextUrl.origin);
       dest.searchParams.set("next", path + req.nextUrl.search);
       return NextResponse.redirect(dest);
     }

@@ -29,7 +29,7 @@ export default function AboutPage() {
       <section className="section">
         <div className="container about-layout">
           <div className="about-prose">
-            <h2>{t("Who we are", "레나에이전시는")}</h2>
+            <h2>{t("Who we are", "레나에이전시 소개")}</h2>
             <p className="about-lead">
               {t(
                 "Founded in 2019, LENA Agency is a literary rights agency based in Seoul. We introduce quality international books to Korean publishers, and bring selected Korean titles to partners around the world.",
@@ -38,7 +38,7 @@ export default function AboutPage() {
             </p>
 
             <h2 className="stats-heading">
-              {t("At a glance", "데이터로 보는")}
+              {t("At a glance", "숫자로 보는 레나에이전시")}
             </h2>
             <div className="about-stats">
               {LENA.stats.map((s) => (

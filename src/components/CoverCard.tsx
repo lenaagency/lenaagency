@@ -10,6 +10,7 @@ import { authorHref, bookAuthors } from "@/lib/export-authors";
 import { RichText, plainText } from "@/components/RichText";
 import { formatPubDate } from "@/lib/pub-date";
 import { publisherLabel } from "@/lib/publisher-en";
+import { displayImportAuthor, displayImportTitle } from "@/lib/import-display";
 
 type Badge = "export" | "import" | "none";
 
@@ -192,7 +193,8 @@ export function ImportCard({
   rank?: number;
 }) {
   const { t, lang } = useLang();
-  const title = t(book.title, book.titleKo);
+  const title = displayImportTitle(t(book.title, book.titleKo));
+  const author = displayImportAuthor(book.author);
   const pub = formatPubDate(book.pubYear, book.pubMonth);
   const year = pub ? ` · ${pub}` : "";
   const publisher = publisherLabel(book.koreanPublisher, lang);
@@ -201,16 +203,15 @@ export function ImportCard({
     <div className="title-card import-card">
       <CoverVisual
         title={title}
-        author={book.author}
+        author={author}
         colors={book.colors}
         cover={book.cover}
         genre={publisher}
-        badge="import"
-        rank={rank}
       />
+      {rank ? <span className="import-rank">#{rank}</span> : null}
       <div className="title-meta">
         <h3>{title}</h3>
-        <div className="author">{book.author || ""}</div>
+        <div className="author">{author}</div>
         <div className="rights-line">
           {publisher}
           {year}

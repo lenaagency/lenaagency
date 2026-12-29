@@ -33,7 +33,15 @@ export default function Footer() {
 
         <div>
           <h3>{t("CATALOG", "목록")}</h3>
-          <Link href="/export">{t("Export Catalog", "수출 목록")}</Link>
+          <Link
+            href="/export"
+            title={t(
+              "Newsletter subscription required",
+              "뉴스레터 구독이 필요합니다"
+            )}
+          >
+            {t("Export Catalog", "수출 목록")}
+          </Link>
           <Link href="/import">{t("Licensed Titles", "수입 도서")}</Link>
           <Link href="/rights-guides">{t("Rights Guides", "라이츠 가이드")}</Link>
         </div>
@@ -53,6 +61,7 @@ export default function Footer() {
           </Link>
           <Link href="/newsletter">{t("Newsletter", "뉴스레터")}</Link>
           <Link href="/contact">{t("Inquiry", "문의하기")}</Link>
+          <Link href="/privacy">{t("Privacy notice", "개인정보 안내")}</Link>
           <a href={localizeHref("/login", lang)}>
             {t("Member login", "회원 로그인")}
           </a>

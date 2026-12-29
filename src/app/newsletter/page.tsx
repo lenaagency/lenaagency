@@ -8,11 +8,11 @@ import NewsletterSubscribe from "@/components/NewsletterSubscribe";
 import { safeExportNext } from "@/lib/export-access";
 
 function NewsletterScreen() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const searchParams = useSearchParams();
-  const englishGate = lang === "en";
   const nextPath = safeExportNext(searchParams.get("next"));
-  const copy = (en: string, ko: string) => (englishGate ? en : t(en, ko));
+  const catalogGate = Boolean(nextPath);
+  const copy = (en: string, ko: string) => t(en, ko);
 
   return (
     <>
@@ -24,14 +24,17 @@ function NewsletterScreen() {
           </div>
           <h1>{copy("Newsletter", "뉴스레터")}</h1>
           <p>
-            {nextPath
-              ? "Subscribe to the English newsletter to see the full rights list and title details."
+            {catalogGate
+              ? copy(
+                  "Subscribe to the English newsletter to see the full rights list and title details.",
+                  "수출 목록과 도서 상세를 보시려면 해외 출판사용 영문 뉴스레터를 구독해 주세요."
+                )
               : copy(
                   "Only publishers outside Korea can subscribe.",
                   "한국 출판사만 신청 가능합니다."
                 )}{" "}
-            {nextPath
-              ? "Choose a list below."
+            {catalogGate
+              ? copy("Choose a list below.", "아래에서 목록을 골라 주세요.")
               : copy("Pick the list you want.", "원하시는 리스트를 골라주세요.")}
           </p>
         </div>
@@ -42,8 +45,8 @@ function NewsletterScreen() {
           <NewsletterSubscribe
             showTitle={false}
             showLead={false}
-            forceLang={englishGate ? "en" : undefined}
-            nextPath={englishGate ? nextPath : null}
+            forceLang={catalogGate ? "en" : undefined}
+            nextPath={catalogGate ? nextPath : null}
           />
         </div>
       </section>
