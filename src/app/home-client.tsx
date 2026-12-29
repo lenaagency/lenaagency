@@ -15,7 +15,9 @@ function HomeExportCard({ book }: { book: HomeExportTitle }) {
   const { t, lang } = useLang();
   const titleEn = plainText(book.title);
   const titleKo = plainText(book.titleKo);
-  const cover = coverThumbUrl(book.cover, 700);
+  const cover = book.cover?.startsWith("/")
+    ? book.cover
+    : coverThumbUrl(book.cover, 480);
   const authors = bookAuthors(book)
     .map((a) => t(a.nameEn || a.name, a.name))
     .join(" · ");
@@ -217,9 +219,6 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
               25<span className="stat-accent">+</span>
             </p>
             <p className="stat-label">{t("Years of Rights Experience", "판권 경력")}</p>
-            <p className="stat-note">
-              {t("25+ years of rights experience", "판권 경력 25년 이상")}
-            </p>
           </article>
           <article className="stat">
             <p className="stat-value">

@@ -1,6 +1,7 @@
 import "server-only";
 import { bookCategoryIds } from "@/lib/export-categories";
 import { loadExportCatalog } from "@/lib/export-catalog";
+import { homeCoverPath } from "@/lib/home-cover";
 import type { HomeExportTitle } from "@/lib/home-export-types";
 import type { ExportTitle } from "@/lib/types";
 
@@ -70,7 +71,7 @@ export function toHomeExportTitle(book: ExportTitle): HomeExportTitle {
     categoryLabel: book.categoryLabel,
     categoryLabelKo: book.categoryLabelKo,
     categories: book.categories,
-    cover: book.cover,
+    cover: homeCoverPath(book.id, book.cover),
   };
 }
 

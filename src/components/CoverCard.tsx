@@ -207,9 +207,8 @@ export function ImportCard({
         colors={book.colors}
         cover={book.cover}
         genre={publisher}
-        badge="import"
-        rank={rank}
       />
+      {rank ? <span className="import-rank">#{rank}</span> : null}
       <div className="title-meta">
         <h3>{title}</h3>
         <div className="author">{author}</div>
