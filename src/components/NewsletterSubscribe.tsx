@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useLang } from "@/context/LangContext";
 import type { Lang } from "@/lib/types";
+import PrivacyNote from "@/components/PrivacyNote";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -44,10 +45,10 @@ export default function NewsletterSubscribe({
 
   // Reset selection when language switches
   useEffect(() => {
-    setSelected(options.map((o) => o.id));
+    setSelected([]);
     setStatus("idle");
     setErrorMsg("");
-  }, [uiLang]); // eslint-disable-line react-hooks/exhaustive-deps -- reset on lang only
+  }, [uiLang]); // reset on lang only
 
   function toggle(id: string) {
     setSelected((prev) =>
@@ -117,7 +118,7 @@ export default function NewsletterSubscribe({
 
       setStatus("success");
       form.reset();
-      setSelected(options.map((o) => o.id));
+      setSelected([]);
       if (nextPath && uiLang === "en") {
         window.location.assign(nextPath);
         return;
@@ -239,12 +240,10 @@ export default function NewsletterSubscribe({
             ? tr("Subscribing…", "신청 중…")
             : tr("Subscribe", "구독 신청")}
         </button>
-        <p className="form-note">
-          {tr(
-            "You can unsubscribe anytime from the email footer.",
-            "메일 하단 Unsubscribe로 언제든 해지할 수 있습니다."
-          )}
-        </p>
+        <PrivacyNote
+          purposeEn="We use your name, company, and email to send the newsletter lists you choose. You can unsubscribe anytime from the email footer."
+          purposeKo="선택하신 뉴스레터를 보내기 위해 이름, 회사, 이메일을 사용합니다. 메일 하단에서 언제든 수신을 해지하실 수 있습니다."
+        />
       </form>
     </div>
   );

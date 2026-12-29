@@ -30,16 +30,18 @@ const cormorant = Cormorant_Garamond({
 
 const notoSans = Noto_Sans_KR({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "600", "700"],
   variable: "--font-noto-sans",
   display: "swap",
+  preload: false,
 });
 
 const notoSerif = Noto_Serif_KR({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["600", "700"],
   variable: "--font-noto-serif",
   display: "swap",
+  preload: false,
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -57,11 +59,13 @@ export async function generateMetadata(): Promise<Metadata> {
       locale: page.locale,
       url: localeAlternates(pathname).canonical,
       siteName: "LENA Agency",
+      images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "LENA Agency" }],
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       title: page.title,
       description: page.description,
+      images: ["/og.jpg"],
     },
     appleWebApp: {
       capable: true,
@@ -89,7 +93,9 @@ export default async function RootLayout({
   return (
     <html
       lang={lang}
-      className={`${inter.variable} ${cormorant.variable} ${notoSans.variable} ${notoSerif.variable}`}
+      className={`${inter.variable} ${cormorant.variable}${
+        lang === "ko" ? ` ${notoSans.variable} ${notoSerif.variable}` : ""
+      }`}
       data-scroll-behavior="smooth"
     >
       <body>

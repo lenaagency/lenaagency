@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "@/components/LocaleLink";
 import { useLang } from "@/context/LangContext";
+import PrivacyNote from "@/components/PrivacyNote";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -259,12 +260,10 @@ export default function ContactPage() {
                   ? t("Sending…", "전송 중…")
                   : t("Send", "보내기")}
               </button>
-              <p className="form-note">
-                {t(
-                  "Your message will be sent to LENA Agency.",
-                  "메시지는 레나에이전시에 전달됩니다."
-                )}
-              </p>
+              <PrivacyNote
+                purposeEn="We use your name, company, email, and message to reply to this inquiry."
+                purposeKo="문의에 답하기 위해 이름, 회사, 이메일, 메시지를 사용합니다."
+              />
             </form>
           </div>
         </div>

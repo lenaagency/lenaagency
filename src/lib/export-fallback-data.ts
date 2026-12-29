@@ -141,7 +141,7 @@ export const EXPORT_FALLBACK_TITLES: ExportTitle[] = [
       authorBioKo:
         "학생·학부모·교사를 대상으로 강연과 상담을 하는 베스트셀러 작가이자 29년 차 교육자. 현재 초등학교 교감으로 재직하며, 전국의 교사와 학부모에게 교육 노하우를 전하고 있다.",
       colors: ["#7ec8d4", "#2a9d8f"],
-      cover: "/covers/teacher-communication-skills.png",
+      cover: "/covers/teacher-communication-skills.jpg",
       featured: true,
       new: true,
     },

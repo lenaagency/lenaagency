@@ -53,6 +53,14 @@ export default function Header() {
               key={item.key}
               href={item.href}
               className={isActive(item.key, item.href) ? "is-active" : ""}
+              title={
+                item.key === "export"
+                  ? t(
+                      "Newsletter subscription required",
+                      "뉴스레터 구독이 필요합니다"
+                    )
+                  : undefined
+              }
               onClick={() => setOpen(false)}
             >
               {t(item.en, item.ko)}

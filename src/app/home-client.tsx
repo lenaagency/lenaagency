@@ -5,7 +5,7 @@ import Link from "@/components/LocaleLink";
 import { LENA } from "@/lib/data";
 import { useLang } from "@/context/LangContext";
 import { HeroBestsellers } from "@/components/HeroBestsellers";
-import { normalizeCoverUrl } from "@/lib/cover-url";
+import { coverThumbUrl } from "@/lib/cover-thumb";
 import { bookAuthors } from "@/lib/export-authors";
 import { plainText } from "@/components/RichText";
 import type { HomeExportTitle } from "@/lib/home-export-types";
@@ -15,7 +15,7 @@ function HomeExportCard({ book }: { book: HomeExportTitle }) {
   const { t, lang } = useLang();
   const titleEn = plainText(book.title);
   const titleKo = plainText(book.titleKo);
-  const cover = normalizeCoverUrl(book.cover);
+  const cover = coverThumbUrl(book.cover, 700);
   const authors = bookAuthors(book)
     .map((a) => t(a.nameEn || a.name, a.name))
     .join(" · ");
@@ -49,7 +49,14 @@ function HomeExportCard({ book }: { book: HomeExportTitle }) {
       </h3>
       {lang === "ko" && titleKo ? <p className="book-ko">{titleKo}</p> : null}
       {authors ? <p className="book-meta">{authors}</p> : null}
-      <Link className="rights-link" href={`/export/${book.id}`}>
+      <Link
+        className="rights-link"
+        href={`/export/${book.id}`}
+        title={t(
+          "Newsletter subscription required",
+          "뉴스레터 구독이 필요합니다"
+        )}
+      >
         {t("More Details", "상세 정보")}
       </Link>
     </article>
@@ -261,8 +268,8 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
               </h2>
               <p className="section-lead">
                 {t(
-                  "Curated Korean nonfiction, essays, and illustrated titles available for overseas translation rights. Updated regularly.",
-                  "해외 번역 판권 상담이 가능한 한국 논픽션·에세이·일러스트 도서를 소개합니다. 수시로 업데이트됩니다."
+                  "Curated Korean nonfiction, essays, and illustrated titles available for overseas translation rights. Full details open after newsletter subscription.",
+                  "해외 번역 판권 상담이 가능한 한국 논픽션·에세이·일러스트 도서를 소개합니다. 상세 정보는 뉴스레터 구독 후 보실 수 있습니다."
                 )}
               </p>
             </div>
