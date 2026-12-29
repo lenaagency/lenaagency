@@ -4742,10 +4742,17 @@ html[lang="ko"] .section-title {
 
 .home-book-carousel {
   position: relative;
-  padding: 0 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 0;
 }
 
 .home-book-row {
+  order: 1;
+  width: 100%;
   display: flex;
   gap: 24px;
   overflow-x: auto;
@@ -4766,8 +4773,7 @@ html[lang="ko"] .section-title {
 }
 
 .home-book-arrow {
-  position: absolute;
-  top: 34%;
+  position: static;
   z-index: 2;
   width: 44px;
   height: 44px;
@@ -4782,11 +4788,15 @@ html[lang="ko"] .section-title {
 }
 
 .home-book-arrow.prev {
-  left: 0;
+  order: 2;
+}
+
+.home-book-dots {
+  order: 3;
 }
 
 .home-book-arrow.next {
-  right: 0;
+  order: 4;
 }
 
 .home-book-arrow:hover:not(:disabled) {
@@ -4803,7 +4813,7 @@ html[lang="ko"] .section-title {
   display: flex;
   justify-content: center;
   gap: 4px;
-  margin-top: 18px;
+  margin-top: 0;
 }
 
 .home-book-dot {
@@ -4840,49 +4850,7 @@ html[lang="ko"] .section-title {
   }
 }
 
-@media (max-width: 860px) {
-  .home-book-carousel {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 8px 12px;
-    padding: 0;
-  }
-
-  .home-book-row {
-    order: 1;
-    width: 100%;
-  }
-
-  .home-book-arrow {
-    position: static;
-    top: auto;
-    width: 44px;
-    height: 44px;
-  }
-
-  .home-book-arrow.prev {
-    order: 2;
-    left: auto;
-  }
-
-  .home-book-dots {
-    order: 3;
-    margin-top: 0;
-  }
-
-  .home-book-arrow.next {
-    order: 4;
-    right: auto;
-  }
-}
-
 @media (max-width: 560px) {
-  .home-book-carousel {
-    padding: 0 22px;
-  }
-
   .home-book-row .book-card {
     flex-basis: 78%;
   }
