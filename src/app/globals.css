@@ -3709,7 +3709,7 @@ a.tag-link:hover {
       line-height: 1.15;
     }
     .about-stats .stat span {
-      font-size: 0.84rem;
+      font-size: 16px;
       color: var(--muted);
       margin-top: 4px;
       display: block;
@@ -3734,7 +3734,7 @@ a.tag-link:hover {
       color: var(--coral);
     }
     .about-side-card .brand-ko {
-      font-size: 0.88rem;
+      font-size: 16px;
       color: var(--muted);
       margin-bottom: 18px;
     }
@@ -3743,7 +3743,7 @@ a.tag-link:hover {
       gap: 14px;
       padding: 11px 0;
       border-bottom: 1px solid var(--line);
-      font-size: 0.92rem;
+      font-size: 16px;
       align-items: baseline;
     }
     .about-side-card .info-row:last-of-type {
@@ -3753,13 +3753,13 @@ a.tag-link:hover {
       min-width: 88px;
       color: var(--muted);
       font-weight: 500;
-      font-size: 0.8rem;
+      font-size: 16px;
       letter-spacing: 0.04em;
     }
     html[lang="en"] .about-side-card .info-row strong {
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      font-size: 0.72rem;
+      font-size: 16px;
     }
     .about-side-card .side-cta {
       width: 100%;
@@ -3937,7 +3937,7 @@ a.tag-link:hover {
   padding: 0 18px;
   border-radius: 3px;
   border: 1px solid transparent;
-  font-size: 13.5px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.01em;
   transform: none;
@@ -4224,14 +4224,14 @@ a.tag-link:hover {
 .stat-label {
   margin-top: 10px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
 }
 
 .stat-note {
   margin-top: 3px;
   color: var(--caption);
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .section-catalog {
@@ -4324,9 +4324,9 @@ a.tag-link:hover {
 .tag {
   margin-top: 16px;
   color: var(--burgundy);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -4446,7 +4446,7 @@ a.tag-link:hover {
   color: #f4f1ec;
   padding: 0 0 24px;
   border-top: 1px solid rgba(232, 228, 222, 0.12);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .footer-grid {
@@ -4487,7 +4487,7 @@ a.tag-link:hover {
 
 .site-footer h3 {
   color: #f4f1ec;
-  font-size: 12px;
+  font-size: 16px;
   letter-spacing: 0.12em;
   margin-bottom: 12px;
 }
@@ -4496,7 +4496,7 @@ a.tag-link:hover {
   display: block;
   margin-top: 7px;
   color: #b7b1a9;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .site-footer a:hover {
@@ -4510,7 +4510,7 @@ a.tag-link:hover {
   padding-top: 16px;
   border-top: 1px solid rgba(232, 228, 222, 0.12);
   color: #9d978f;
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .page-hero {
@@ -4586,7 +4586,7 @@ html[lang="ko"] .section-title {
   }
 
   .header-actions {
-    gap: 4px;
+    gap: 10px;
     min-width: 0;
   }
 
@@ -4779,14 +4779,14 @@ html[lang="ko"] .section-title {
   }
 
   .header-actions {
-    gap: 4px;
+    gap: 10px;
   }
 
   .header-actions .btn-inquiry {
     min-height: 44px;
     min-width: 44px;
     padding: 0 10px;
-    font-size: 14px;
+    font-size: 16px;
   }
 }
 
