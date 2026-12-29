@@ -36,7 +36,19 @@ function cleanName(raw: string | undefined | null): string {
  * Authors credited on a book (up to 2 people).
  * Sheet: author + authorEn (1st), author2 + author2En (2nd).
  */
-export function bookAuthors(book: ExportTitle): BookAuthor[] {
+export function bookAuthors(
+  book: Pick<
+    ExportTitle,
+    | "author"
+    | "authorEn"
+    | "author2"
+    | "author2En"
+    | "authorBio"
+    | "authorBioKo"
+    | "authorBio2"
+    | "authorBio2Ko"
+  >
+): BookAuthor[] {
   const list: BookAuthor[] = [];
 
   const n1 = cleanName(book.author);
