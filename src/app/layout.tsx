@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { isKoreanPath, localeAlternates, SITE_ORIGIN } from "@/lib/locale-path";
+import { pageMetadataForPath } from "@/lib/page-metadata";
 import {
   Cormorant_Garamond,
   Inter,
@@ -43,19 +44,24 @@ const notoSerif = Noto_Serif_KR({
 
 export async function generateMetadata(): Promise<Metadata> {
   const pathname = (await headers()).get("x-lena-path") || "/";
+  const page = pageMetadataForPath(pathname);
   return {
     metadataBase: new URL(SITE_ORIGIN),
-    title: {
-      default: "LENA Agency · 레나에이전시",
-      template: "%s · LENA Agency",
-    },
-    description:
-      "레나에이전시 / LENA Agency — 국경을 넘는 파트너십. 탁월한 아이디어를 세계에 전합니다.",
+    title: page.title,
+    description: page.description,
     alternates: localeAlternates(pathname),
     openGraph: {
-      title: "LENA Agency · 레나에이전시",
-      description: "Partnerships beyond borders. Outstanding ideas to the world.",
+      title: page.title,
+      description: page.description,
       type: "website",
+      locale: page.locale,
+      url: localeAlternates(pathname).canonical,
+      siteName: "LENA Agency",
+    },
+    twitter: {
+      card: "summary",
+      title: page.title,
+      description: page.description,
     },
     appleWebApp: {
       capable: true,
