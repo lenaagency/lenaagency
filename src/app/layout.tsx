@@ -98,6 +98,14 @@ export default async function RootLayout({
       }`}
       data-scroll-behavior="smooth"
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('motion-pending');setTimeout(function(){document.documentElement.classList.remove('motion-pending');document.documentElement.classList.add('motion-safe')},1500)}}catch(e){}",
+          }}
+        />
+      </head>
       <body>
         <AuthSessionProvider>
           <LangProvider>

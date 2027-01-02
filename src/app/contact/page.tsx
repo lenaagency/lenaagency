@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "@/components/LocaleLink";
 import { useLang } from "@/context/LangContext";
 import PrivacyNote from "@/components/PrivacyNote";
+import AnimateButton from "@/components/motion/AnimateButton";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -251,15 +252,17 @@ export default function ContactPage() {
                 <label htmlFor="message">{t("Message *", "메시지 *")}</label>
                 <textarea id="message" name="message" required />
               </div>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={status === "loading"}
-              >
-                {status === "loading"
-                  ? t("Sending…", "전송 중…")
-                  : t("Send", "보내기")}
-              </button>
+              <AnimateButton>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={status === "loading"}
+                >
+                  {status === "loading"
+                    ? t("Sending…", "전송 중…")
+                    : t("Send", "보내기")}
+                </button>
+              </AnimateButton>
               <PrivacyNote
                 purposeEn="We use your name, company, email, and message to reply to this inquiry."
                 purposeKo="문의에 답하기 위해 이름, 회사, 이메일, 메시지를 사용합니다."

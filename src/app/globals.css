@@ -1032,6 +1032,20 @@ ul {
   cursor: pointer;
   transition: all 0.18s;
   color: var(--ink);
+  position: relative;
+}
+
+.pill-slide {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--coral);
+  z-index: 0;
+}
+
+.pill > span:not(.pill-slide) {
+  position: relative;
+  z-index: 1;
 }
 
 .pill:hover {
@@ -1044,6 +1058,15 @@ ul {
   background: var(--coral);
   border-color: var(--coral);
   color: var(--white);
+}
+
+.pill.active:has(.pill-slide) {
+  background: transparent;
+}
+
+.fade-card {
+  width: 100%;
+  max-width: calc(var(--cover-w-grid) + 24px);
 }
 
 .pill-count {
@@ -4091,6 +4114,17 @@ a.tag-link:hover {
   color: var(--burgundy);
 }
 
+html.motion-pending .hero h1,
+html.motion-pending .hero-lead {
+  opacity: 0;
+}
+
+html.motion-safe .hero h1,
+html.motion-safe .hero-lead {
+  opacity: 1;
+  filter: none;
+}
+
 .hero-lead {
   margin: 20px 0 0;
   max-width: 34em;
@@ -5041,5 +5075,6 @@ main:has(.rights-guides-section) {
     padding: 40px 0 56px;
   }
 }
+
 
   

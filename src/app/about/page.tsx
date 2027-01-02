@@ -3,6 +3,7 @@
 import Link from "@/components/LocaleLink";
 import { LENA } from "@/lib/data";
 import { useLang } from "@/context/LangContext";
+import AnimateButton from "@/components/motion/AnimateButton";
 
 export default function AboutPage() {
   const { lang, t } = useLang();
@@ -74,9 +75,11 @@ export default function AboutPage() {
                 <strong>{t("Languages", "언어")}</strong>
                 <span>KO · EN</span>
               </div>
-              <Link className="btn btn-primary side-cta" href="/contact">
-                {t("Get in touch", "문의하기")}
-              </Link>
+              <AnimateButton>
+                <Link className="btn btn-primary side-cta" href="/contact">
+                  {t("Get in touch", "문의하기")}
+                </Link>
+              </AnimateButton>
             </div>
           </aside>
         </div>
@@ -121,9 +124,11 @@ export default function AboutPage() {
               Korean titles abroad, we’d love to hear from you.
             </p>
           )}
-          <Link className="btn btn-primary" href="/contact">
-            {t("Contact us", "레나에이전시 문의")}
-          </Link>
+          <AnimateButton>
+            <Link className="btn btn-primary" href="/contact">
+              {t("Contact us", "레나에이전시 문의")}
+            </Link>
+          </AnimateButton>
         </div>
       </section>
     </>
