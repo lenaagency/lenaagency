@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { useMotionReady } from "./useMotionReady";
+import { releaseMotionPending } from "./releaseMotionPending";
 
 type FadeInProps = {
   children: ReactNode;
@@ -19,6 +20,10 @@ export default function FadeIn({
   duration = 0.5,
 }: FadeInProps) {
   const { animate } = useMotionReady();
+
+  useLayoutEffect(() => {
+    if (animate) releaseMotionPending();
+  }, [animate]);
 
   if (!animate) {
     return <p className={className}>{children}</p>;

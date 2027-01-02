@@ -4114,6 +4114,17 @@ a.tag-link:hover {
   color: var(--burgundy);
 }
 
+html.motion-pending .hero h1,
+html.motion-pending .hero-lead {
+  opacity: 0;
+}
+
+html.motion-safe .hero h1,
+html.motion-safe .hero-lead {
+  opacity: 1;
+  filter: none;
+}
+
 .hero-lead {
   margin: 20px 0 0;
   max-width: 34em;

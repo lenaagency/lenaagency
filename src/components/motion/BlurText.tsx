@@ -4,12 +4,14 @@ import { motion, type Transition } from "motion/react";
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ElementType,
 } from "react";
 import { useMotionReady } from "./useMotionReady";
+import { releaseMotionPending } from "./releaseMotionPending";
 
 type Snapshot = Record<string, string | number>;
 
@@ -63,6 +65,10 @@ export default function BlurText({
   const elements = animateBy === "words" ? text.split(" ") : text.split("");
   const [inView, setInView] = useState(false);
   const ref = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (animate) releaseMotionPending();
+  }, [animate]);
 
   useEffect(() => {
     if (!animate || !ref.current) return;

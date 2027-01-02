@@ -39,7 +39,7 @@ export default function FadeContent({
 }: FadeContentProps) {
   const { animate } = useMotionReady();
   const { ref, inView } = useOnceInView(animate && once, threshold);
-  const [done, setDone] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const Tag = as;
   const MotionTag = as === "article" ? MotionArticle : MotionDiv;
 
@@ -56,10 +56,12 @@ export default function FadeContent({
       ref={ref}
       className={className}
       initial={{ opacity: 0, y }}
-      animate={inView || done ? { opacity: 1, y: 0 } : { opacity: 0, y }}
+      animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y }}
       transition={{ duration, delay, ease: [0.215, 0.61, 0.355, 1] }}
-      onAnimationComplete={() => setDone(true)}
-      style={done ? { ...style, transform: "none" } : style}
+      onAnimationComplete={() => {
+        if (inView) setRevealed(true);
+      }}
+      style={revealed ? { ...style, transform: "none" } : style}
     >
       {children}
     </MotionTag>

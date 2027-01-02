@@ -266,15 +266,21 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
               )}
             </FadeIn>
             <div className="hero-actions">
-              <Link className="btn btn-primary" href="/export">
-                {t("Explore Rights Catalog", "수출 목록 보기")}
-              </Link>
-              <Link className="btn btn-outline" href="/rights-guides">
-                {t("Rights Guides", "라이츠 가이드")}
-              </Link>
-              <Link className="btn btn-outline" href="/royalties">
-                {t("Partner Royalty Portal →", "파트너 인세 포털 →")}
-              </Link>
+              <AnimateButton>
+                <Link className="btn btn-primary" href="/export">
+                  {t("Explore Rights Catalog", "수출 목록 보기")}
+                </Link>
+              </AnimateButton>
+              <AnimateButton>
+                <Link className="btn btn-outline" href="/rights-guides">
+                  {t("Rights Guides", "라이츠 가이드")}
+                </Link>
+              </AnimateButton>
+              <AnimateButton>
+                <Link className="btn btn-outline" href="/royalties">
+                  {t("Partner Royalty Portal →", "파트너 인세 포털 →")}
+                </Link>
+              </AnimateButton>
             </div>
           </div>
           <HeroBestsellers books={imports} />
