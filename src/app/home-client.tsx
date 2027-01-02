@@ -10,8 +10,19 @@ import { bookAuthors } from "@/lib/export-authors";
 import { plainText } from "@/components/RichText";
 import type { HomeExportTitle } from "@/lib/home-export-types";
 import type { ImportHighlight } from "@/lib/types";
+import BlurText from "@/components/motion/BlurText";
+import FadeContent from "@/components/motion/FadeContent";
+import FadeIn from "@/components/motion/FadeIn";
+import { InView } from "@/components/motion/InView";
+import AnimateButton from "@/components/motion/AnimateButton";
 
-function HomeExportCard({ book }: { book: HomeExportTitle }) {
+function HomeExportCard({
+  book,
+  delay = 0,
+}: {
+  book: HomeExportTitle;
+  delay?: number;
+}) {
   const { t, lang } = useLang();
   const titleEn = plainText(book.title);
   const titleKo = plainText(book.titleKo);
@@ -27,7 +38,7 @@ function HomeExportCard({ book }: { book: HomeExportTitle }) {
       : book.categoryLabel;
 
   return (
-    <article className="book-card">
+    <FadeContent as="article" className="book-card" delay={delay} duration={0.5} y={12}>
       <Link className="cover-frame" href={`/export/${book.id}`}>
         <div className="shelf-book">
           <span className="book-spine" aria-hidden="true" />
@@ -51,17 +62,19 @@ function HomeExportCard({ book }: { book: HomeExportTitle }) {
       </h3>
       {lang === "ko" && titleKo ? <p className="book-ko">{titleKo}</p> : null}
       {authors ? <p className="book-meta">{authors}</p> : null}
-      <Link
-        className="rights-link"
-        href={`/export/${book.id}`}
-        title={t(
-          "Newsletter subscription required",
-          "뉴스레터 구독이 필요합니다"
-        )}
-      >
-        {t("More Details", "상세 정보")}
-      </Link>
-    </article>
+      <AnimateButton>
+        <Link
+          className="rights-link"
+          href={`/export/${book.id}`}
+          title={t(
+            "Newsletter subscription required",
+            "뉴스레터 구독이 필요합니다"
+          )}
+        >
+          {t("More Details", "상세 정보")}
+        </Link>
+      </AnimateButton>
+    </FadeContent>
   );
 }
 
@@ -146,8 +159,8 @@ function HomeCatalogCarousel({ books }: { books: HomeExportTitle[] }) {
         tabIndex={0}
         aria-label={t("Featured export titles", "주요 수출 도서")}
       >
-        {books.map((book) => (
-          <HomeExportCard key={book.id} book={book} />
+        {books.map((book, index) => (
+          <HomeExportCard key={book.id} book={book} delay={index * 0.06} />
         ))}
       </div>
       <div className="home-book-controls">
@@ -225,15 +238,28 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
               </span>
             </p>
             <h1>
-              <span>{t("Partnerships", "국경을 넘는")}</span>
-              <em>{t("beyond borders.", "파트너십.")}</em>
+              <BlurText
+                as="span"
+                text={t("Partnerships", "국경을 넘는")}
+                delay={80}
+                stepDuration={0.3}
+                animateBy="words"
+              />
+              <BlurText
+                as="em"
+                text={t("beyond borders.", "파트너십.")}
+                delay={80}
+                stepDuration={0.3}
+                animateBy="words"
+                startIndex={t("Partnerships", "국경을 넘는").split(" ").length}
+              />
             </h1>
-            <p className="hero-lead">
+            <FadeIn className="hero-lead" delay={0.3} duration={0.5}>
               {t(
                 "Bringing outstanding ideas between Korea and international publishing houses — with 25+ years of rights experience.",
                 "탁월한 아이디어를 한국과 세계 출판사 사이에 전합니다. 판권 경력 25년 이상."
               )}
-            </p>
+            </FadeIn>
             <div className="hero-actions">
               <Link className="btn btn-primary" href="/export">
                 {t("Explore Rights Catalog", "수출 목록 보기")}
@@ -353,7 +379,12 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
           </div>
 
           <div className="service-grid">
-            <article className="service-card">
+            <InView
+              as="article"
+              className="service-card"
+              once
+              transition={{ duration: 0.4 }}
+            >
               <p className="service-num">01</p>
               <h3>{t("Korean Rights", "해외 저작물 수입")}</h3>
               <p>
@@ -362,8 +393,13 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
                   "해외 저작물 수입 중개"
                 )}
               </p>
-            </article>
-            <article className="service-card">
+            </InView>
+            <InView
+              as="article"
+              className="service-card"
+              once
+              transition={{ duration: 0.4 }}
+            >
               <p className="service-num">02</p>
               <h3>{t("Foreign Rights", "한국 저작물 수출")}</h3>
               <p>
@@ -372,8 +408,13 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
                   "한국 저작물 해외 수출"
                 )}
               </p>
-            </article>
-            <article className="service-card">
+            </InView>
+            <InView
+              as="article"
+              className="service-card"
+              once
+              transition={{ duration: 0.4 }}
+            >
               <p className="service-num">03</p>
               <h3>{t("Co-production", "공동제작")}</h3>
               <p>
@@ -382,8 +423,13 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
                   "그림책·일러스트 공동제작"
                 )}
               </p>
-            </article>
-            <article className="service-card">
+            </InView>
+            <InView
+              as="article"
+              className="service-card"
+              once
+              transition={{ duration: 0.4 }}
+            >
               <p className="service-num">04</p>
               <h3>{t("IP Licensing", "IP 상담")}</h3>
               <p>
@@ -392,7 +438,7 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
                   "2차 저작권 및 IP 확장"
                 )}
               </p>
-            </article>
+            </InView>
           </div>
         </div>
       </section>
@@ -413,9 +459,11 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
               )}
             </p>
           </div>
-          <Link className="btn btn-primary" href="/contact">
-            {t("Contact LENA Agency", "레나에이전시 문의")}
-          </Link>
+          <AnimateButton>
+            <Link className="btn btn-primary" href="/contact">
+              {t("Contact LENA Agency", "레나에이전시 문의")}
+            </Link>
+          </AnimateButton>
         </div>
       </section>
     </>

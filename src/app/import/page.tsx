@@ -4,6 +4,7 @@ import Link from "@/components/LocaleLink";
 import { LENA } from "@/lib/data";
 import { useLang } from "@/context/LangContext";
 import { ImportCard } from "@/components/CoverCard";
+import AnimateButton from "@/components/motion/AnimateButton";
 
 export default function ImportPage() {
   const { t } = useLang();
@@ -48,7 +49,7 @@ export default function ImportPage() {
           </div>
           <div className="title-grid cols-4">
             {books.map((b, i) => (
-              <ImportCard key={b.id} book={b} rank={i + 1} />
+              <ImportCard key={b.id} book={b} rank={i + 1} delay={i * 0.06} />
             ))}
           </div>
         </div>
@@ -66,9 +67,11 @@ export default function ImportPage() {
             {t("Get in touch with LENA Agency.", "레나에이전시에 문의해 주세요.")}
 
           </p>
-          <Link className="btn btn-primary" href="/contact">
-            {t("Contact", "문의하기")}
-          </Link>
+          <AnimateButton>
+            <Link className="btn btn-primary" href="/contact">
+              {t("Contact", "문의하기")}
+            </Link>
+          </AnimateButton>
         </div>
       </section>
     </>

@@ -12,6 +12,9 @@ import Link from "@/components/LocaleLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLang } from "@/context/LangContext";
 import { ExportCard } from "@/components/CoverCard";
+import FadeContent from "@/components/motion/FadeContent";
+import AnimatedFilterPills from "@/components/motion/AnimatedFilterPills";
+import AnimateButton from "@/components/motion/AnimateButton";
 import { useExportTitles } from "@/hooks/useExportTitles";
 import { stripRichText } from "@/lib/sheet-rich-text";
 import {
@@ -55,6 +58,8 @@ function ExportCatalog() {
 
   // Local draft so Hangul IME composition is not broken by URL/router updates
   const [searchText, setSearchText] = useState(qFromUrl);
+  const [lastContentTab, setLastContentTab] = useState("all");
+  const [lastAgeTab, setLastAgeTab] = useState("");
   const composingRef = useRef(false);
   const urlSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -70,6 +75,20 @@ function ExportCatalog() {
       if (urlSyncTimer.current) clearTimeout(urlSyncTimer.current);
     };
   }, []);
+
+  const contentSlideId = useMemo(() => {
+    const contentSel = selectedCategories.filter((id) => !isAgeCategoryId(id));
+    if (contentSel.length === 0) return "all";
+    if (contentSel.includes(lastContentTab)) return lastContentTab;
+    return contentSel[0];
+  }, [selectedCategories, lastContentTab]);
+
+  const ageSlideId = useMemo(() => {
+    const ageSel = selectedCategories.filter((id) => isAgeCategoryId(id));
+    if (ageSel.length === 0) return "";
+    if (ageSel.includes(lastAgeTab)) return lastAgeTab;
+    return ageSel[0];
+  }, [selectedCategories, lastAgeTab]);
 
   const contentCategories = useMemo(
     () =>
@@ -153,6 +172,15 @@ function ExportCatalog() {
       else updateParams({ category: Array.from(set).join(",") });
     },
     [selectedCategories, updateParams]
+  );
+
+  const onCategoryClick = useCallback(
+    (id: string) => {
+      if (isAgeCategoryId(id)) setLastAgeTab(id);
+      else setLastContentTab(id);
+      toggleCategory(id);
+    },
+    [toggleCategory]
   );
 
   const scheduleUrlQ = useCallback(
@@ -325,16 +353,17 @@ function ExportCatalog() {
                           .length === 0
                       : selectedCategories.includes(c.id);
                   return (
-                    <button
+                    <AnimatedFilterPills
                       key={c.id}
-                      type="button"
+                      layoutId="export-category-pill"
+                      active={isActive && contentSlideId === c.id}
                       className={`pill ${isActive ? "active" : ""}`}
-                      onClick={() => toggleCategory(c.id)}
-                      aria-pressed={isActive}
+                      onClick={() => onCategoryClick(c.id)}
+                      ariaPressed={isActive}
                     >
                       <span>{t(c.label, c.labelKo)}</span>
                       <span className="pill-count">{count}</span>
-                    </button>
+                    </AnimatedFilterPills>
                   );
                 })}
               </div>
@@ -354,16 +383,17 @@ function ExportCatalog() {
                     if (count === 0) return null;
                     const isActive = selectedCategories.includes(c.id);
                     return (
-                      <button
+                      <AnimatedFilterPills
                         key={c.id}
-                        type="button"
+                        layoutId="export-age-pill"
+                        active={isActive && ageSlideId === c.id}
                         className={`pill ${isActive ? "active" : ""}`}
-                        onClick={() => toggleCategory(c.id)}
-                        aria-pressed={isActive}
+                        onClick={() => onCategoryClick(c.id)}
+                        ariaPressed={isActive}
                       >
                         <span>{t(c.label, c.labelKo)}</span>
                         <span className="pill-count">{count}</span>
-                      </button>
+                      </AnimatedFilterPills>
                     );
                   })}
                 </div>
@@ -428,19 +458,29 @@ function ExportCatalog() {
                   "조건에 맞는 타이틀이 없습니다."
                 )}
               </p>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ marginTop: 16 }}
-                onClick={clearAll}
-              >
-                {t("Show all titles", "전체 보기")}
-              </button>
+              <AnimateButton>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ marginTop: 16 }}
+                  onClick={clearAll}
+                >
+                  {t("Show all titles", "전체 보기")}
+                </button>
+              </AnimateButton>
             </div>
           ) : (
             <div className="title-grid cols-4">
-              {list.map((b) => (
-                <ExportCard key={b.id} book={b} />
+              {list.map((b, index) => (
+                <FadeContent
+                  key={b.id}
+                  className="fade-card"
+                  delay={(index % 4) * 0.06}
+                  duration={0.5}
+                  y={12}
+                >
+                  <ExportCard book={b} />
+                </FadeContent>
               ))}
             </div>
           )}
@@ -458,9 +498,11 @@ function ExportCatalog() {
               "해외 출판사·에이전트 여러분, 자료 요청이나 지역별 권리 상담을 환영합니다."
             )}
           </p>
-          <Link className="btn btn-primary" href="/contact">
-            {t("Rights inquiry", "권리 문의")}
-          </Link>
+          <AnimateButton>
+            <Link className="btn btn-primary" href="/contact">
+              {t("Rights inquiry", "권리 문의")}
+            </Link>
+          </AnimateButton>
         </div>
       </section>
     </>

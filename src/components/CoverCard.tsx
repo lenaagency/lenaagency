@@ -11,6 +11,7 @@ import { RichText, plainText } from "@/components/RichText";
 import { formatPubDate } from "@/lib/pub-date";
 import { publisherLabel } from "@/lib/publisher-en";
 import { displayImportAuthor, displayImportTitle } from "@/lib/import-display";
+import FadeContent from "@/components/motion/FadeContent";
 
 type Badge = "export" | "import" | "none";
 
@@ -188,9 +189,11 @@ export function ExportCard({ book }: { book: ExportTitle }) {
 export function ImportCard({
   book,
   rank,
+  delay = 0,
 }: {
   book: ImportHighlight;
   rank?: number;
+  delay?: number;
 }) {
   const { t, lang } = useLang();
   const title = displayImportTitle(t(book.title, book.titleKo));
@@ -200,7 +203,12 @@ export function ImportCard({
   const publisher = publisherLabel(book.koreanPublisher, lang);
 
   return (
-    <div className="title-card import-card">
+    <FadeContent
+      className="title-card import-card"
+      delay={delay}
+      duration={0.5}
+      y={12}
+    >
       <CoverVisual
         title={title}
         author={author}
@@ -217,7 +225,7 @@ export function ImportCard({
           {year}
         </div>
       </div>
-    </div>
+    </FadeContent>
   );
 }
 

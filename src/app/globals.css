@@ -1032,6 +1032,20 @@ ul {
   cursor: pointer;
   transition: all 0.18s;
   color: var(--ink);
+  position: relative;
+}
+
+.pill-slide {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--coral);
+  z-index: 0;
+}
+
+.pill > span:not(.pill-slide) {
+  position: relative;
+  z-index: 1;
 }
 
 .pill:hover {
@@ -1044,6 +1058,15 @@ ul {
   background: var(--coral);
   border-color: var(--coral);
   color: var(--white);
+}
+
+.pill.active:has(.pill-slide) {
+  background: transparent;
+}
+
+.fade-card {
+  width: 100%;
+  max-width: calc(var(--cover-w-grid) + 24px);
 }
 
 .pill-count {
@@ -2019,6 +2042,11 @@ a.tag-link:hover {
 .newsletter-form .btn-primary {
   width: 100%;
   justify-content: center;
+}
+
+.newsletter-form .motion-scale {
+  display: flex;
+  width: 100%;
 }
 
 .newsletter-lists {
@@ -5039,6 +5067,43 @@ main:has(.rights-guides-section) {
 
   .rights-guides-section {
     padding: 40px 0 56px;
+  }
+}
+
+/* Motion wrappers: keep existing button/card layout */
+.motion-scale {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+.book-card > .motion-scale {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.cta-inner .motion-scale,
+.cta-band .motion-scale,
+.contact-form-only .motion-scale,
+.newsletter-form .motion-scale {
+  max-width: 100%;
+}
+
+@media (max-width: 560px) {
+  .cta-inner .motion-scale,
+  .cta-band .motion-scale {
+    width: 100%;
+  }
+
+  .cta-inner .motion-scale > .btn,
+  .cta-band .motion-scale > .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-scale {
+    transform: none !important;
   }
 }
 

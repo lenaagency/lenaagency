@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useLang } from "@/context/LangContext";
 import type { Lang } from "@/lib/types";
 import PrivacyNote from "@/components/PrivacyNote";
+import AnimateButton from "@/components/motion/AnimateButton";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -231,15 +232,17 @@ export default function NewsletterSubscribe({
             placeholder={tr("you@publisher.com", "you@publisher.com")}
           />
         </div>
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={status === "loading"}
-        >
-          {status === "loading"
-            ? tr("Subscribing…", "신청 중…")
-            : tr("Subscribe", "구독 신청")}
-        </button>
+        <AnimateButton>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={status === "loading"}
+          >
+            {status === "loading"
+              ? tr("Subscribing…", "신청 중…")
+              : tr("Subscribe", "구독 신청")}
+          </button>
+        </AnimateButton>
         <PrivacyNote
           purposeEn="We use your name, company, and email to send the newsletter lists you choose. You can unsubscribe anytime from the email footer."
           purposeKo="선택하신 뉴스레터를 보내기 위해 이름, 회사, 이메일을 사용합니다. 메일 하단에서 언제든 수신을 해지하실 수 있습니다."
