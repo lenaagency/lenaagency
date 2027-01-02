@@ -237,7 +237,12 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
                 )}
               </span>
             </p>
-            <h1>
+            <h1
+              aria-label={t(
+                "Partnerships beyond borders.",
+                "국경을 넘는 파트너십."
+              )}
+            >
               <BlurText
                 as="span"
                 text={t("Partnerships", "국경을 넘는")}

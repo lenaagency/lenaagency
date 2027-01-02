@@ -2,6 +2,7 @@
 
 import { motion, type Transition } from "motion/react";
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -112,34 +113,38 @@ export default function BlurText({
 
   return (
     <Tag ref={ref} className={className}>
-      {elements.map((segment, index) => {
-        const animateKeyframes = buildKeyframes(fromSnapshot, toSnapshots);
-        const spanTransition: Transition = {
-          duration: totalDuration,
-          times,
-          delay: ((startIndex + index) * delay) / 1000,
-          ease: easing,
-        };
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {elements.map((segment, index) => {
+          const animateKeyframes = buildKeyframes(fromSnapshot, toSnapshots);
+          const spanTransition: Transition = {
+            duration: totalDuration,
+            times,
+            delay: ((startIndex + index) * delay) / 1000,
+            ease: easing,
+          };
 
-        return (
-          <motion.span
-            key={`${segment}-${index}`}
-            initial={fromSnapshot}
-            animate={inView ? animateKeyframes : fromSnapshot}
-            transition={spanTransition}
-            onAnimationComplete={
-              index === elements.length - 1 ? onAnimationComplete : undefined
-            }
-            style={{
-              display: "inline-block",
-              willChange: "transform, filter, opacity",
-            }}
-          >
-            {segment === " " ? "\u00A0" : segment}
-            {animateBy === "words" && index < elements.length - 1 && " "}
-          </motion.span>
-        );
-      })}
+          return (
+            <Fragment key={`${segment}-${index}`}>
+              <motion.span
+                initial={fromSnapshot}
+                animate={inView ? animateKeyframes : fromSnapshot}
+                transition={spanTransition}
+                onAnimationComplete={
+                  index === elements.length - 1 ? onAnimationComplete : undefined
+                }
+                style={{
+                  display: "inline-block",
+                  willChange: "transform, filter, opacity",
+                }}
+              >
+                {segment}
+              </motion.span>
+              {animateBy === "words" && index < elements.length - 1 ? " " : null}
+            </Fragment>
+          );
+        })}
+      </span>
     </Tag>
   );
 }

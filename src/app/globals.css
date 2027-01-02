@@ -2044,11 +2044,6 @@ a.tag-link:hover {
   justify-content: center;
 }
 
-.newsletter-form .motion-scale {
-  display: flex;
-  width: 100%;
-}
-
 .newsletter-lists {
   border: none;
   margin: 0 0 16px;
@@ -5070,41 +5065,5 @@ main:has(.rights-guides-section) {
   }
 }
 
-/* Motion wrappers: keep existing button/card layout */
-.motion-scale {
-  display: inline-flex;
-  max-width: 100%;
-  vertical-align: top;
-}
-
-.book-card > .motion-scale {
-  margin-top: auto;
-  align-self: flex-start;
-}
-
-.cta-inner .motion-scale,
-.cta-band .motion-scale,
-.contact-form-only .motion-scale,
-.newsletter-form .motion-scale {
-  max-width: 100%;
-}
-
-@media (max-width: 560px) {
-  .cta-inner .motion-scale,
-  .cta-band .motion-scale {
-    width: 100%;
-  }
-
-  .cta-inner .motion-scale > .btn,
-  .cta-band .motion-scale > .btn {
-    width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .motion-scale {
-    transform: none !important;
-  }
-}
 
   
