@@ -16,13 +16,7 @@ import FadeIn from "@/components/motion/FadeIn";
 import { InView } from "@/components/motion/InView";
 import AnimateButton from "@/components/motion/AnimateButton";
 
-function HomeExportCard({
-  book,
-  delay = 0,
-}: {
-  book: HomeExportTitle;
-  delay?: number;
-}) {
+function HomeExportCard({ book }: { book: HomeExportTitle }) {
   const { t, lang } = useLang();
   const titleEn = plainText(book.title);
   const titleKo = plainText(book.titleKo);
@@ -38,7 +32,7 @@ function HomeExportCard({
       : book.categoryLabel;
 
   return (
-    <FadeContent as="article" className="book-card" delay={delay} duration={0.5} y={12}>
+    <FadeContent as="article" className="book-card" duration={0.5} y={12}>
       <Link className="cover-frame" href={`/export/${book.id}`}>
         <div className="shelf-book">
           <span className="book-spine" aria-hidden="true" />
@@ -159,8 +153,8 @@ function HomeCatalogCarousel({ books }: { books: HomeExportTitle[] }) {
         tabIndex={0}
         aria-label={t("Featured export titles", "주요 수출 도서")}
       >
-        {books.map((book, index) => (
-          <HomeExportCard key={book.id} book={book} delay={index * 0.06} />
+        {books.map((book) => (
+          <HomeExportCard key={book.id} book={book} />
         ))}
       </div>
       <div className="home-book-controls">

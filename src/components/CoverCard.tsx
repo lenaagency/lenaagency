@@ -189,11 +189,9 @@ export function ExportCard({ book }: { book: ExportTitle }) {
 export function ImportCard({
   book,
   rank,
-  delay = 0,
 }: {
   book: ImportHighlight;
   rank?: number;
-  delay?: number;
 }) {
   const { t, lang } = useLang();
   const title = displayImportTitle(t(book.title, book.titleKo));
@@ -205,7 +203,6 @@ export function ImportCard({
   return (
     <FadeContent
       className="title-card import-card"
-      delay={delay}
       duration={0.5}
       y={12}
     >

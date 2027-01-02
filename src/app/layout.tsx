@@ -102,7 +102,7 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('motion-pending');setTimeout(function(){document.documentElement.classList.remove('motion-pending');document.documentElement.classList.add('motion-safe')},2500)}}catch(e){}",
+              "try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('motion-pending');setTimeout(function(){document.documentElement.classList.remove('motion-pending');document.documentElement.classList.add('motion-safe')},1500)}}catch(e){}",
           }}
         />
       </head>

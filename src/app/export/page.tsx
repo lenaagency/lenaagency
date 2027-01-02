@@ -471,11 +471,10 @@ function ExportCatalog() {
             </div>
           ) : (
             <div className="title-grid cols-4">
-              {list.map((b, index) => (
+              {list.map((b) => (
                 <FadeContent
                   key={b.id}
                   className="fade-card"
-                  delay={(index % 4) * 0.06}
                   duration={0.5}
                   y={12}
                 >

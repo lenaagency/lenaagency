@@ -49,7 +49,7 @@ export default function ImportPage() {
           </div>
           <div className="title-grid cols-4">
             {books.map((b, i) => (
-              <ImportCard key={b.id} book={b} rank={i + 1} delay={i * 0.06} />
+              <ImportCard key={b.id} book={b} rank={i + 1} />
             ))}
           </div>
         </div>
