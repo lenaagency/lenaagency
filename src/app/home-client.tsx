@@ -305,8 +305,8 @@ export default function HomeClient({ books }: { books: HomeExportTitle[] }) {
               </h2>
               <p className="section-lead">
                 {t(
-                  "Curated Korean nonfiction, essays, and illustrated titles available for overseas translation rights. Full details open after newsletter subscription.",
-                  "해외 번역 판권 상담이 가능한 한국 논픽션·에세이·일러스트 도서를 소개합니다. 상세 정보는 뉴스레터 구독 후 보실 수 있습니다."
+                  "Curated Korean adult and children's books available for overseas translation rights. Full details open after newsletter subscription.",
+                  "해외 번역 판권 상담이 가능한 한국 성인 및 아동 도서를 소개합니다. 상세 정보는 뉴스레터 구독 후 보실 수 있습니다."
                 )}
               </p>
             </div>
